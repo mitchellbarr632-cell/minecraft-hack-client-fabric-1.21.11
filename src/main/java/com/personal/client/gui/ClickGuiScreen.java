@@ -62,7 +62,7 @@ public class ClickGuiScreen extends Screen {
 	private double contentHeight = 0;
 
 	public ClickGuiScreen() {
-		super(Component.literal("Personal Client"));
+		super(Component.literal("Sus Client"));
 		// Treat keys that are already held (such as the P that opened us) as "not newly pressed".
 		long w = GLFW.glfwGetCurrentContext();
 		for (int k = 32; k <= 348; k++) {
@@ -82,6 +82,7 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public void removed() {
+		ModuleManager.INSTANCE.latchMenuKey();
 		Config.save();
 	}
 
@@ -205,7 +206,7 @@ public class ClickGuiScreen extends Screen {
 		g.fill(px + SIDEBAR_W - 6, py, px + SIDEBAR_W, py + PANEL_H, SIDEBAR);
 
 		// Sidebar: title and tabs
-		text(g, "PERSONAL", px + 14, py + 14, TEXT);
+		text(g, "SUS", px + 14, py + 14, TEXT);
 		text(g, "CLIENT", px + 14, py + 25, ACCENT);
 		int ty = py + 50;
 		for (Category c : Category.values()) {

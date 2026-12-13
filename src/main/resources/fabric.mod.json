@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"id": "personalclient",
 	"version": "${version}",
-	"name": "Personal Client",
+	"name": "Sus Client",
 	"description": "Utility client for singleplayer and servers where you have permission.",
 	"authors": ["You"],
 	"license": "MIT",

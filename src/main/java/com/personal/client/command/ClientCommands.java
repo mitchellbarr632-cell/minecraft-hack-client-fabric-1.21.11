@@ -86,7 +86,7 @@ public final class ClientCommands {
 	private static void say(String text) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null) {
-			mc.player.displayClientMessage(Component.literal("[Client] " + text), false);
+			mc.player.displayClientMessage(Component.literal("[Sus Client] " + text), false);
 		}
 	}
 }

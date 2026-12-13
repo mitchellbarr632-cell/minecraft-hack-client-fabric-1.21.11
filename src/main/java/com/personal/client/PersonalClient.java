@@ -59,6 +59,6 @@ public class PersonalClient implements ClientModInitializer {
 		);
 
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Config.save());
-		LOGGER.info("Personal Client loaded. Press P in game to open the menu.");
+		LOGGER.info("Sus Client loaded. Press P in game to open the menu.");
 	}
 }

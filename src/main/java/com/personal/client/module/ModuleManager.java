@@ -7,6 +7,7 @@ import com.personal.client.module.render.ChestEsp;
 import com.personal.client.module.render.ChunkBorders;
 import com.personal.client.module.render.EntityEsp;
 import com.personal.client.module.render.Freecam;
+import com.personal.client.module.render.Fullbright;
 import com.personal.client.module.render.HopperEsp;
 import com.personal.client.module.render.LightOverlay;
 import com.personal.client.module.render.MiscStorageEsp;
@@ -46,6 +47,7 @@ public final class ModuleManager {
 		modules.add(new HopperEsp());
 		modules.add(new MiscStorageEsp());
 		modules.add(new XRay());
+		modules.add(new Fullbright());
 		modules.add(new OreEsp());
 		modules.add(new Freecam());
 		modules.add(new EntityEsp());
@@ -95,7 +97,16 @@ public final class ModuleManager {
 		Minecraft mc = Minecraft.getInstance();
 		boolean canUseKeys = mc.screen == null && mc.player != null;
 
-		if (edge(menuKey) && canUseKeys) {
+		boolean menuPressed = edge(menuKey);
+		// After the menu closes, ignore the menu key until it has been released, otherwise the same
+		// key press that closed the menu would open it again on the next tick.
+		if (menuLatched) {
+			if (!isDown(menuKey)) {
+				menuLatched = false;
+			}
+			menuPressed = false;
+		}
+		if (menuPressed && canUseKeys) {
 			mc.setScreen(new ClickGuiScreen());
 		}
 		for (Module m : modules) {
@@ -127,6 +138,18 @@ public final class ModuleManager {
 				m.onRenderHud(graphics, partialTick);
 			}
 		}
+	}
+
+	private boolean menuLatched;
+
+	/** Called by the menu when it closes. */
+	public void latchMenuKey() {
+		menuLatched = true;
+	}
+
+	private static boolean isDown(int key) {
+		long window = GLFW.glfwGetCurrentContext();
+		return key >= 0 && window != 0L && GLFW.glfwGetKey(window, key) == GLFW.GLFW_PRESS;
 	}
 
 	/** Returns true only on the tick a key goes from released to pressed. */
