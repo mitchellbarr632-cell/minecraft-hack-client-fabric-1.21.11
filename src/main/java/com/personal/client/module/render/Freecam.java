@@ -101,8 +101,7 @@ public class Freecam extends Module {
 			double pitch = Math.toRadians(mc.player.getXRot());
 			Vec3 look = new Vec3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 			Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
-
-			Vec3 move = look.scale(fwd).add(right.scale(-side)).add(0, up, 0);
+			Vec3 move = look.scale(fwd).add(right.scale(side)).add(0, up, 0);
 			if (move.lengthSqr() > 0) {
 				eye = eye.add(move.normalize().scale(speed.get() * 0.5));
 			}
