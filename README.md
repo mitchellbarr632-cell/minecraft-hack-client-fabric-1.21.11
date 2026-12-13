@@ -1,12 +1,12 @@
-# Personal Client (Fabric, Minecraft 1.21.11)
+# Sus Client (Fabric, Minecraft 1.21.11)
 
 A utility client for your own worlds and servers where you have permission.
 
 ## Build without installing anything
 1. Create a new empty GitHub repository and upload everything in this folder (keep the `.github` folder).
 2. Open the **Actions** tab. The `build` workflow runs on every push (or press **Run workflow**).
-3. When it finishes, open the run and download the **personalclient-jar** artifact. Unzip it.
-4. Put `personalclient-1.0.0.jar` (not the `-sources` one) in `.minecraft/mods` next to **Fabric API 0.141.6+1.21.11**, with Fabric Loader 0.18.2 or newer on your profile.
+3. When it finishes, open the run and download the **susclient-jar** artifact. Unzip it.
+4. Put `susclient-1.0.0.jar` (not the `-sources` one) in `.minecraft/mods` next to **Fabric API 0.141.6+1.21.11**, with Fabric Loader 0.18.2 or newer on your profile.
 
 If the build fails, open the failed run, copy the red error lines and send them to me. This code has not been compiled yet, so expect a few small fixes.
 
