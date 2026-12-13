@@ -1,0 +1,143 @@
+package com.personal.client.module;
+
+import com.personal.client.gui.ClickGuiScreen;
+import com.personal.client.module.render.BarrelEsp;
+import com.personal.client.module.render.BlockHighlight;
+import com.personal.client.module.render.ChestEsp;
+import com.personal.client.module.render.ChunkBorders;
+import com.personal.client.module.render.EntityEsp;
+import com.personal.client.module.render.Freecam;
+import com.personal.client.module.render.HopperEsp;
+import com.personal.client.module.render.LightOverlay;
+import com.personal.client.module.render.MiscStorageEsp;
+import com.personal.client.module.render.Nametags;
+import com.personal.client.module.render.OreEsp;
+import com.personal.client.module.render.XRay;
+import com.personal.client.module.utility.CoordsHud;
+import com.personal.client.module.utility.ModuleList;
+import com.personal.client.module.utility.Waypoints;
+import com.personal.client.module.world.SusChunkDetector;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+public final class ModuleManager {
+	public static final ModuleManager INSTANCE = new ModuleManager();
+
+	public static final int DEFAULT_MENU_KEY = GLFW.GLFW_KEY_P;
+
+	public final List<Module> modules = new ArrayList<>();
+	public int menuKey = DEFAULT_MENU_KEY;
+
+	private final Map<Integer, Boolean> keyState = new HashMap<>();
+
+	private ModuleManager() {
+	}
+
+	public void init() {
+		// Render
+		modules.add(new ChestEsp());
+		modules.add(new BarrelEsp());
+		modules.add(new HopperEsp());
+		modules.add(new MiscStorageEsp());
+		modules.add(new XRay());
+		modules.add(new OreEsp());
+		modules.add(new Freecam());
+		modules.add(new EntityEsp());
+		modules.add(new Nametags());
+		modules.add(new BlockHighlight());
+		modules.add(new ChunkBorders());
+		modules.add(new LightOverlay());
+		// World
+		modules.add(new SusChunkDetector());
+		modules.add(new Waypoints());
+		// Utility
+		modules.add(new CoordsHud());
+		modules.add(new ModuleList());
+	}
+
+	@SuppressWarnings("unchecked")
+	public <T extends Module> T get(Class<T> type) {
+		for (Module m : modules) {
+			if (m.getClass() == type) {
+				return (T) m;
+			}
+		}
+		throw new IllegalStateException("Module not registered: " + type);
+	}
+
+	public List<Module> in(Category category) {
+		List<Module> out = new ArrayList<>();
+		for (Module m : modules) {
+			if (m.category == category) {
+				out.add(m);
+			}
+		}
+		return out;
+	}
+
+	public Module byName(String name) {
+		for (Module m : modules) {
+			if (m.name.equalsIgnoreCase(name)) {
+				return m;
+			}
+		}
+		return null;
+	}
+
+	/** Polls GLFW for the menu key and every module key. Edge-triggered, ignored while a screen is open. */
+	public void tick() {
+		Minecraft mc = Minecraft.getInstance();
+		boolean canUseKeys = mc.screen == null && mc.player != null;
+
+		if (edge(menuKey) && canUseKeys) {
+			mc.setScreen(new ClickGuiScreen());
+		}
+		for (Module m : modules) {
+			if (m.getKey() != Module.NO_KEY && edge(m.getKey()) && canUseKeys) {
+				m.toggle();
+			}
+		}
+		if (mc.player == null || mc.level == null) {
+			return;
+		}
+		for (Module m : modules) {
+			if (m.isEnabled()) {
+				m.onTick();
+			}
+		}
+	}
+
+	public void renderWorld(float partialTick) {
+		for (Module m : modules) {
+			if (m.isEnabled()) {
+				m.onRender3D(partialTick);
+			}
+		}
+	}
+
+	public void renderHud(GuiGraphics graphics, float partialTick) {
+		for (Module m : modules) {
+			if (m.isEnabled()) {
+				m.onRenderHud(graphics, partialTick);
+			}
+		}
+	}
+
+	/** Returns true only on the tick a key goes from released to pressed. */
+	private boolean edge(int key) {
+		if (key < 0) {
+			return false;
+		}
+		long window = GLFW.glfwGetCurrentContext();
+		boolean down = window != 0L && GLFW.glfwGetKey(window, key) == GLFW.GLFW_PRESS;
+		boolean was = keyState.getOrDefault(key, false);
+		keyState.put(key, down);
+		return down && !was;
+	}
+}
