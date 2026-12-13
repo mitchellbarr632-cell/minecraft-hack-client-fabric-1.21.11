@@ -9,7 +9,8 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -32,11 +33,7 @@ public final class RenderUtil {
 
 	private static final RenderType LAYER = RenderType.create(
 		"personalclient_esp",
-		RenderType.SMALL_BUFFER_SIZE,
-		false,
-		true,
-		PIPELINE,
-		RenderType.CompositeState.builder().createCompositeState(false)
+		RenderSetup.builder(PIPELINE).bufferSize(1536).build()
 	);
 
 	private static ByteBufferBuilder allocator;
