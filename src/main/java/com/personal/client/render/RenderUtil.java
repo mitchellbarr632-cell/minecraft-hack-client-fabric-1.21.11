@@ -33,7 +33,7 @@ public final class RenderUtil {
 
 	private static final RenderType LAYER = RenderType.create(
 		"personalclient_esp",
-		RenderSetup.builder(PIPELINE).bufferSize(1536).build()
+		RenderSetup.builder(PIPELINE).bufferSize(1536).createRenderSetup()
 	);
 
 	private static ByteBufferBuilder allocator;
