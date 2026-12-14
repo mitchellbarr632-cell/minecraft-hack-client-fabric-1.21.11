@@ -19,7 +19,7 @@ public abstract class BlockEntityEsp extends Module {
 	protected final ColorSetting color;
 
 	protected BlockEntityEsp(String name, String description, int defaultColor) {
-		super(name, description, Category.RENDER);
+		super(name, description, Category.ESP);
 		this.color = add(new ColorSetting("Color", defaultColor));
 	}
 

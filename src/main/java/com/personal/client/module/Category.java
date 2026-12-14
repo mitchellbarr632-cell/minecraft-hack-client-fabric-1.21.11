@@ -1,7 +1,9 @@
 package com.personal.client.module;
 
+/** Each category becomes one column in the menu. Order here is the left-to-right order. */
 public enum Category {
-	RENDER("Render"),
+	ESP("ESP"),
+	VISUAL("Visual"),
 	WORLD("World"),
 	UTILITY("Utility");
 

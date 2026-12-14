@@ -29,7 +29,7 @@ public class Waypoints extends Module {
 	private final List<Waypoint> list = new ArrayList<>();
 
 	public Waypoints() {
-		super("Waypoints", "Saved locations. Use /waypoint add|remove|list.", Category.UTILITY);
+		super("Waypoints", "Saved locations. Use /waypoint add|remove|list.", Category.WORLD);
 	}
 
 	public List<Waypoint> all() {

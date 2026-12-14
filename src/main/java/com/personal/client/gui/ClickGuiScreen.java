@@ -9,7 +9,6 @@ import com.personal.client.setting.ColorSetting;
 import com.personal.client.setting.ModeSetting;
 import com.personal.client.setting.NumberSetting;
 import com.personal.client.setting.Setting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -25,27 +24,56 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Immediate-mode ClickGUI. All mouse/keyboard input is polled from GLFW inside render(), so the
- * only Screen methods overridden are ones whose signatures have not changed between versions.
+ * Column-style ClickGUI. Each category is its own column with a header you can click to fold it
+ * up or down, and drag to move. Inside a column, every module is a row:
+ *   left click   = switch the module on/off
+ *   right click  = open its drop-down with the keybind and all settings
+ * Opening a Screen frees the mouse cursor (the game does that for every menu), so the pointer is
+ * free to move and click. Mouse buttons and keys are polled from GLFW inside render(), so the only
+ * Screen methods overridden are ones whose signatures have not changed between versions.
  */
 public class ClickGuiScreen extends Screen {
-	private static final int PANEL_W = 460;
-	private static final int PANEL_H = 310;
-	private static final int SIDEBAR_W = 104;
+	private static final int PANEL_W = 150;
+	private static final int HEADER_H = 20;
+	private static final int ROW_H = 18;
+	private static final int SET_H = 16;
+	private static final int SET2_H = 26;
 
-	private static final int BG = 0xF2101218;
-	private static final int SIDEBAR = 0xFF14171E;
+	private static final int BG = 0xF0101218;
+	private static final int HEADER = 0xFF171B26;
 	private static final int ROW = 0xFF1A1D26;
-	private static final int ROW_HOVER = 0xFF212532;
-	private static final int ROW_OPEN = 0xFF171A22;
+	private static final int ROW_HOVER = 0xFF232839;
+	private static final int ROW_ON = 0xFF1D2440;
+	private static final int SET_BG = 0xFF13161E;
 	private static final int ACCENT = 0xFF6C8CFF;
 	private static final int TEXT = 0xFFE8EAF0;
 	private static final int TEXT_DIM = 0xFF8A90A0;
 	private static final int OFF = 0xFF2C3040;
 
-	private static Category selected = Category.RENDER;
+	/** One column. Kept in statics so positions and folded state survive closing and reopening the menu. */
+	private static final class Panel {
+		final Category category;
+		int x;
+		int y;
+		boolean open = true;
+		double scroll;
+		int contentH;
+		int bodyH;
+		List<Module> modules = new ArrayList<>();
+
+		Panel(Category category) {
+			this.category = category;
+		}
+
+		int height() {
+			return HEADER_H + (open ? bodyH + 3 : 0);
+		}
+	}
+
+	/** Draw order: the last panel is on top. */
+	private static final List<Panel> PANELS = new ArrayList<>();
+	private static boolean placed;
 	private static final Set<Module> expanded = new HashSet<>();
-	private static double scroll = 0;
 
 	private final Map<Integer, Boolean> keyState = new HashMap<>();
 	private boolean prevLeft = true;
@@ -57,9 +85,22 @@ public class ClickGuiScreen extends Screen {
 	private String search = "";
 	private boolean searchFocused = false;
 	private Module binding = null;
+
+	// slider dragging
 	private Setting<?> dragging = null;
-	private int dragKind = 0; // 0 = number/hue, 1 = brightness
-	private double contentHeight = 0;
+	private int dragKind = 0; // 0 = number / hue, 1 = brightness
+	private int dragTrackX;
+	private int dragTrackW;
+
+	// header press / drag
+	private Panel pressedPanel = null;
+	private int pressX;
+	private int pressY;
+	private int dragOffX;
+	private int dragOffY;
+	private boolean dragMoved;
+
+	private Panel lastHover = null;
 
 	public ClickGuiScreen() {
 		super(Component.literal("Sus Client"));
@@ -88,7 +129,9 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		scroll -= scrollY * 22;
+		if (lastHover != null && lastHover.open) {
+			lastHover.scroll -= scrollY * 22;
+		}
 		return true;
 	}
 
@@ -158,6 +201,9 @@ public class ClickGuiScreen extends Screen {
 	// ------------------------------------------------------------------ drawing helpers
 
 	private static void rr(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
+		if (w <= 0 || h <= 0) {
+			return;
+		}
 		r = Math.min(r, Math.min(w, h) / 2);
 		for (int i = 0; i < r; i++) {
 			double dy = r - i - 0.5;
@@ -172,6 +218,18 @@ public class ClickGuiScreen extends Screen {
 		g.drawString(this.font, s, x, y, color, false);
 	}
 
+	/** Shortens text with ".." so it fits in maxWidth pixels. */
+	private String fit(String s, int maxWidth) {
+		if (this.font.width(s) <= maxWidth) {
+			return s;
+		}
+		String out = s;
+		while (out.length() > 1 && this.font.width(out + "..") > maxWidth) {
+			out = out.substring(0, out.length() - 1);
+		}
+		return out + "..";
+	}
+
 	private void switchWidget(GuiGraphics g, int x, int y, boolean on) {
 		rr(g, x, y, 24, 12, 6, on ? ACCENT : OFF);
 		int knob = on ? x + 13 : x + 1;
@@ -180,6 +238,65 @@ public class ClickGuiScreen extends Screen {
 
 	private static boolean in(double mx, double my, int x, int y, int w, int h) {
 		return mx >= x && mx < x + w && my >= y && my < y + h;
+	}
+
+	private static double clamp(double v, double lo, double hi) {
+		return Math.max(lo, Math.min(hi, v));
+	}
+
+	// ------------------------------------------------------------------ layout
+
+	private void ensurePanels() {
+		if (PANELS.isEmpty()) {
+			for (Category c : Category.values()) {
+				PANELS.add(new Panel(c));
+			}
+			placed = false;
+		}
+		if (!placed) {
+			int n = PANELS.size();
+			int gap = 10;
+			if (n * PANEL_W + (n - 1) * gap > this.width - 16) {
+				gap = Math.max(2, (this.width - 16 - n * PANEL_W) / Math.max(1, n - 1));
+			}
+			int total = n * PANEL_W + (n - 1) * gap;
+			int x = Math.max(8, (this.width - total) / 2);
+			for (Panel p : PANELS) {
+				p.x = x;
+				p.y = 30;
+				x += PANEL_W + gap;
+			}
+			placed = true;
+		}
+		for (Panel p : PANELS) {
+			p.x = (int) clamp(p.x, 0, Math.max(0, this.width - PANEL_W));
+			p.y = (int) clamp(p.y, 0, Math.max(0, this.height - HEADER_H));
+		}
+	}
+
+	private static int rowHeight(Setting<?> s) {
+		return (s instanceof NumberSetting || s instanceof ColorSetting) ? SET2_H : SET_H;
+	}
+
+	/** Height of the keybind row plus all setting rows of a module. */
+	private static int settingsHeight(Module m) {
+		int h = SET_H;
+		for (Setting<?> s : m.settings) {
+			h += rowHeight(s);
+		}
+		return h;
+	}
+
+	private static int measure(List<Module> modules) {
+		int h = 2;
+		for (Module m : modules) {
+			h += ROW_H;
+			if (expanded.contains(m)) {
+				h += settingsHeight(m) + 4;
+			}
+			h += 2;
+		}
+		return h;
 	}
 
 	// ------------------------------------------------------------------ render
@@ -192,227 +309,320 @@ public class ClickGuiScreen extends Screen {
 		rightClick = r && !prevRight;
 		prevLeft = leftHeld;
 		prevRight = r;
-		if (!leftHeld) {
-			dragging = null;
-		}
+
+		ensurePanels();
 		pollKeyboard();
 
-		int px = (this.width - PANEL_W) / 2;
-		int py = (this.height - PANEL_H) / 2;
-
-		g.fill(0, 0, this.width, this.height, 0x88000000);
-		rr(g, px, py, PANEL_W, PANEL_H, 6, BG);
-		rr(g, px, py, SIDEBAR_W, PANEL_H, 6, SIDEBAR);
-		g.fill(px + SIDEBAR_W - 6, py, px + SIDEBAR_W, py + PANEL_H, SIDEBAR);
-
-		// Sidebar: title and tabs
-		text(g, "SUS", px + 14, py + 14, TEXT);
-		text(g, "CLIENT", px + 14, py + 25, ACCENT);
-		int ty = py + 50;
-		for (Category c : Category.values()) {
-			boolean sel = c == selected && search.isEmpty();
-			boolean hover = in(mouseX, mouseY, px + 8, ty, SIDEBAR_W - 16, 22);
-			if (sel) {
-				rr(g, px + 8, ty, SIDEBAR_W - 16, 22, 4, 0xFF222638);
-				g.fill(px + 8, ty + 4, px + 10, ty + 18, ACCENT);
-			} else if (hover) {
-				rr(g, px + 8, ty, SIDEBAR_W - 16, 22, 4, 0xFF1B1F2B);
-			}
-			text(g, c.label, px + 18, ty + 7, sel ? TEXT : TEXT_DIM);
-			if (hover && leftClick) {
-				selected = c;
-				search = "";
-				scroll = 0;
-			}
-			ty += 26;
+		if (!leftHeld) {
+			dragging = null;
+		} else if (dragging != null) {
+			updateSliderDrag(mouseX);
 		}
-		text(g, "P / ESC to close", px + 10, py + PANEL_H - 36, TEXT_DIM);
-		text(g, "Right-click a bind", px + 10, py + PANEL_H - 24, TEXT_DIM);
-		text(g, "to clear it", px + 10, py + PANEL_H - 14, TEXT_DIM);
+		handleHeaderDrag(mouseX, mouseY);
 
-		// Search box
-		int cx = px + SIDEBAR_W + 10;
-		int cw = PANEL_W - SIDEBAR_W - 20;
-		int sy = py + 10;
-		boolean searchHover = in(mouseX, mouseY, cx, sy, cw, 20);
-		rr(g, cx, sy, cw, 20, 4, searchFocused ? 0xFF262B3C : 0xFF1A1D26);
-		String shown = search.isEmpty() && !searchFocused ? "Search modules..." : search + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
-		text(g, shown, cx + 8, sy + 6, search.isEmpty() && !searchFocused ? TEXT_DIM : TEXT);
-		if (leftClick) {
-			searchFocused = searchHover;
-		}
-
-		// Module list viewport
-		int vy = sy + 28;
-		int vh = py + PANEL_H - 10 - vy;
-		scroll = Math.max(0, Math.min(scroll, Math.max(0, contentHeight - vh)));
-
-		List<Module> list = new ArrayList<>();
+		// Which modules does each column show right now?
 		String q = search.toLowerCase(Locale.ROOT).trim();
-		for (Module m : ModuleManager.INSTANCE.modules) {
-			if (q.isEmpty() ? m.category == selected : m.name.toLowerCase(Locale.ROOT).contains(q)) {
-				list.add(m);
+		for (Panel p : PANELS) {
+			p.modules = new ArrayList<>();
+			for (Module m : ModuleManager.INSTANCE.in(p.category)) {
+				if (q.isEmpty() || m.name.toLowerCase(Locale.ROOT).contains(q)) {
+					p.modules.add(m);
+				}
+			}
+			p.contentH = measure(p.modules);
+			int maxBody = Math.max(40, this.height - p.y - HEADER_H - 14);
+			p.bodyH = Math.min(p.contentH, maxBody);
+			p.scroll = clamp(p.scroll, 0, Math.max(0, p.contentH - p.bodyH));
+		}
+
+		// Search box (top centre)
+		int sw = 200;
+		int sx = (this.width - sw) / 2;
+		int sy = 5;
+		boolean inSearch = in(mouseX, mouseY, sx, sy, sw, 16);
+		if (leftClick) {
+			searchFocused = inSearch;
+		}
+
+		// Find the top-most column under the mouse; only that one reacts.
+		Panel hover = null;
+		if (pressedPanel == null && !inSearch) {
+			for (int i = PANELS.size() - 1; i >= 0; i--) {
+				Panel p = PANELS.get(i);
+				if (p.modules.isEmpty()) {
+					continue;
+				}
+				if (in(mouseX, mouseY, p.x, p.y, PANEL_W, p.height())) {
+					hover = p;
+					break;
+				}
+			}
+		}
+		lastHover = hover;
+		if (hover != null && (leftClick || rightClick)) {
+			PANELS.remove(hover);
+			PANELS.add(hover);
+		}
+
+		// Background
+		g.fill(0, 0, this.width, this.height, 0x70000000);
+
+		// Title and search
+		text(g, "SUS", 8, 6, TEXT);
+		text(g, "CLIENT", 8 + this.font.width("SUS "), 6, ACCENT);
+		rr(g, sx, sy, sw, 16, 4, searchFocused ? 0xFF262B3C : 0xFF1A1D26);
+		boolean blink = (System.currentTimeMillis() / 500) % 2 == 0;
+		String shown = search.isEmpty() && !searchFocused ? "Search modules..." : search + (searchFocused && blink ? "_" : "");
+		text(g, shown, sx + 8, sy + 4, search.isEmpty() && !searchFocused ? TEXT_DIM : TEXT);
+
+		// Columns
+		for (Panel p : new ArrayList<>(PANELS)) {
+			if (!p.modules.isEmpty()) {
+				drawPanel(g, p, hover, mouseX, mouseY);
 			}
 		}
 
-		g.enableScissor(cx, vy, cx + cw, vy + vh);
-		int y = vy - (int) scroll;
-		boolean mouseInView = in(mouseX, mouseY, cx, vy, cw, vh);
-		for (Module m : list) {
-			y = drawModule(g, m, cx, y, cw, mouseX, mouseY, mouseInView);
-			y += 4;
+		// Hint line
+		String hint = "Left click: toggle   |   Right click: keybind & settings   |   Drag a header to move   |   P or ESC: close";
+		text(g, hint, (this.width - this.font.width(hint)) / 2, this.height - 12, TEXT_DIM);
+	}
+
+	private void handleHeaderDrag(int mx, int my) {
+		if (pressedPanel == null) {
+			return;
 		}
-		g.disableScissor();
-		contentHeight = (y + (int) scroll) - vy;
-		if (list.isEmpty()) {
-			text(g, "No modules found", cx + 4, vy + 6, TEXT_DIM);
+		if (leftHeld) {
+			if (!dragMoved && (Math.abs(mx - pressX) > 3 || Math.abs(my - pressY) > 3)) {
+				dragMoved = true;
+			}
+			if (dragMoved) {
+				pressedPanel.x = mx - dragOffX;
+				pressedPanel.y = my - dragOffY;
+			}
+		} else {
+			// Released without moving: it was a click, so fold or unfold the column.
+			if (!dragMoved) {
+				pressedPanel.open = !pressedPanel.open;
+			}
+			pressedPanel = null;
 		}
 	}
 
-	private int drawModule(GuiGraphics g, Module m, int x, int y, int w, int mx, int my, boolean mouseInView) {
-		boolean open = expanded.contains(m);
-		int h = 24;
-		boolean hover = mouseInView && in(mx, my, x, y, w, h);
-		rr(g, x, y, w, h, 4, hover ? ROW_HOVER : ROW);
-
-		// accent bar when enabled
-		if (m.isEnabled()) {
-			g.fill(x, y + 5, x + 2, y + h - 5, ACCENT);
+	private void updateSliderDrag(int mx) {
+		if (dragTrackW <= 0) {
+			return;
 		}
-		text(g, m.name, x + 10, y + 8, m.isEnabled() ? TEXT : 0xFFB4B9C8);
+		double f = clamp((mx - dragTrackX) / (double) dragTrackW, 0, 1);
+		if (dragging instanceof NumberSetting n) {
+			n.set(n.min + f * (n.max - n.min));
+		} else if (dragging instanceof ColorSetting c) {
+			float[] hsb = c.hsb();
+			if (dragKind == 0) {
+				c.setHsb((float) f, hsb[1] == 0f ? 1f : hsb[1], hsb[2]);
+			} else {
+				c.setHsb(hsb[0], hsb[1], (float) Math.max(0.05, f));
+			}
+		}
+	}
 
-		// switch
-		int swX = x + w - 34;
-		int swY = y + 6;
-		switchWidget(g, swX, swY, m.isEnabled());
+	private void drawPanel(GuiGraphics g, Panel p, Panel hover, int mx, int my) {
+		int px = p.x;
+		int py = p.y;
+		boolean hov = hover == p;
 
-		// keybind button
-		String bindText = binding == m ? "..." : (m.getKey() == Module.NO_KEY ? "NONE" : keyName(m.getKey()));
-		int bw = this.font.width(bindText) + 12;
-		int bx = swX - bw - 8;
-		boolean bindHover = mouseInView && in(mx, my, bx, y + 4, bw, 16);
-		rr(g, bx, y + 4, bw, 16, 4, binding == m ? 0xFF3A4570 : (bindHover ? 0xFF2A2F42 : 0xFF222636));
-		text(g, bindText, bx + 6, y + 8, binding == m ? TEXT : TEXT_DIM);
+		rr(g, px, py, PANEL_W, p.height(), 5, BG);
+		rr(g, px, py, PANEL_W, HEADER_H, 5, HEADER);
+		if (p.open) {
+			g.fill(px + 6, py + HEADER_H - 1, px + PANEL_W - 6, py + HEADER_H, ACCENT);
+		}
+		text(g, p.category.label, px + 8, py + 6, TEXT);
+
+		int enabled = 0;
+		List<Module> all = ModuleManager.INSTANCE.in(p.category);
+		for (Module m : all) {
+			if (m.isEnabled()) {
+				enabled++;
+			}
+		}
+		String count = enabled + "/" + all.size();
+		text(g, count, px + PANEL_W - 22 - this.font.width(count), py + 6, TEXT_DIM);
+		text(g, p.open ? "-" : "+", px + PANEL_W - 12, py + 6, TEXT);
+
+		// Header: press starts a possible drag (a click that does not move folds the column).
+		if (hov && in(mx, my, px, py, PANEL_W, HEADER_H)) {
+			if (leftClick) {
+				pressedPanel = p;
+				pressX = mx;
+				pressY = my;
+				dragOffX = mx - p.x;
+				dragOffY = my - p.y;
+				dragMoved = false;
+			} else if (rightClick) {
+				p.open = !p.open;
+			}
+		}
+		if (!p.open) {
+			return;
+		}
+
+		int top = py + HEADER_H;
+		int bx = px + 3;
+		int bw = PANEL_W - 6;
+		boolean bodyHover = hov && my >= top && my < top + p.bodyH && pressedPanel == null;
+
+		g.enableScissor(px, top, px + PANEL_W, top + p.bodyH);
+		int y = top + 2 - (int) p.scroll;
+		for (Module m : p.modules) {
+			y = drawModule(g, m, bx, y, bw, mx, my, bodyHover);
+		}
+		g.disableScissor();
+
+		// Scroll bar
+		if (p.contentH > p.bodyH && p.bodyH > 0) {
+			int barH = Math.max(12, (int) (p.bodyH * (p.bodyH / (double) p.contentH)));
+			double range = p.contentH - p.bodyH;
+			int barY = top + (int) ((p.bodyH - barH) * (p.scroll / range));
+			g.fill(px + PANEL_W - 3, barY, px + PANEL_W - 1, barY + barH, 0xFF3A4260);
+		}
+	}
+
+	private int drawModule(GuiGraphics g, Module m, int x, int y, int w, int mx, int my, boolean bodyHover) {
+		boolean open = expanded.contains(m);
+		boolean hover = bodyHover && in(mx, my, x, y, w, ROW_H);
+		rr(g, x, y, w, ROW_H, 3, hover ? ROW_HOVER : (m.isEnabled() ? ROW_ON : ROW));
+		if (m.isEnabled()) {
+			g.fill(x, y + 4, x + 2, y + ROW_H - 4, ACCENT);
+		}
+
+		String keyText = m.getKey() == Module.NO_KEY ? null : keyName(m.getKey());
+		int keyW = keyText == null ? 0 : this.font.width(keyText) + 6;
+		text(g, fit(m.name, w - 26 - keyW), x + 8, y + 5, m.isEnabled() ? TEXT : 0xFFB4B9C8);
+		if (keyText != null) {
+			text(g, keyText, x + w - 14 - this.font.width(keyText), y + 5, TEXT_DIM);
+		}
+		text(g, open ? "v" : ">", x + w - 11, y + 5, TEXT_DIM);
 
 		if (hover) {
 			if (leftClick) {
-				if (in(mx, my, swX - 2, swY - 2, 28, 16)) {
-					m.toggle();
-				} else if (bindHover) {
-					binding = m;
-				} else {
-					toggleExpanded(m, open);
-				}
+				m.toggle();
 			} else if (rightClick) {
-				if (bindHover) {
-					m.setKey(Module.NO_KEY);
+				if (open) {
+					expanded.remove(m);
 				} else {
-					toggleExpanded(m, open);
+					expanded.add(m);
 				}
 			}
 		}
-		y += h;
+		y += ROW_H;
 
 		if (open) {
-			if (!m.description.isEmpty()) {
-				rr(g, x, y, w, 16, 3, ROW_OPEN);
-				text(g, m.description, x + 10, y + 4, TEXT_DIM);
-				y += 16;
-			}
+			int sh = settingsHeight(m);
+			rr(g, x + 2, y, w - 4, sh + 4, 3, SET_BG);
+			y += 2;
+			y = drawBindRow(g, m, x + 4, y, w - 8, mx, my, bodyHover);
 			for (Setting<?> s : m.settings) {
-				y = drawSetting(g, s, x, y, w, mx, my, mouseInView);
+				y = drawSetting(g, s, x + 4, y, w - 8, mx, my, bodyHover);
+			}
+			y += 2;
+		}
+		return y + 2;
+	}
+
+	private int drawBindRow(GuiGraphics g, Module m, int x, int y, int w, int mx, int my, boolean bodyHover) {
+		text(g, "Keybind", x + 4, y + 4, TEXT);
+		String label = binding == m ? "press a key..." : (m.getKey() == Module.NO_KEY ? "NONE" : keyName(m.getKey()));
+		int bw = this.font.width(label) + 12;
+		int bx = x + w - bw - 2;
+		boolean hover = bodyHover && in(mx, my, bx, y + 1, bw, SET_H - 2);
+		rr(g, bx, y + 1, bw, SET_H - 2, 4, binding == m ? 0xFF3A4570 : (hover ? 0xFF2A2F42 : 0xFF222636));
+		text(g, label, bx + 6, y + 4, binding == m ? TEXT : ACCENT);
+		if (hover) {
+			if (leftClick) {
+				binding = m;
+			} else if (rightClick) {
+				m.setKey(Module.NO_KEY);
 			}
 		}
-		return y;
+		return y + SET_H;
 	}
 
-	private void toggleExpanded(Module m, boolean open) {
-		if (open) {
-			expanded.remove(m);
-		} else {
-			expanded.add(m);
+	private int drawSetting(GuiGraphics g, Setting<?> s, int x, int y, int w, int mx, int my, boolean bodyHover) {
+		int h = rowHeight(s);
+		boolean hover = bodyHover && in(mx, my, x, y, w, h);
+		if (hover && !(s instanceof NumberSetting) && !(s instanceof ColorSetting)) {
+			rr(g, x, y, w, h, 3, ROW_HOVER);
 		}
-	}
-
-	private int drawSetting(GuiGraphics g, Setting<?> s, int x, int y, int w, int mx, int my, boolean mouseInView) {
-		int h = 20;
-		rr(g, x, y, w, h, 3, ROW_OPEN);
-		text(g, s.name, x + 14, y + 6, TEXT);
-		boolean hover = mouseInView && in(mx, my, x, y, w, h);
 
 		if (s instanceof BoolSetting b) {
-			int sx = x + w - 34;
-			switchWidget(g, sx, y + 4, b.get());
+			text(g, fit(s.name, w - 38), x + 4, y + 4, TEXT);
+			switchWidget(g, x + w - 28, y + 2, b.get());
 			if (hover && leftClick) {
 				b.toggle();
 			}
 		} else if (s instanceof ModeSetting ms) {
 			String label = ms.get();
-			int bw = this.font.width(label) + 14;
-			int bx = x + w - bw - 8;
-			rr(g, bx, y + 2, bw, 16, 4, hover ? 0xFF2A2F42 : 0xFF222636);
-			text(g, label, bx + 7, y + 6, ACCENT);
+			int bw = this.font.width(label) + 12;
+			text(g, fit(s.name, w - bw - 12), x + 4, y + 4, TEXT);
+			text(g, label, x + w - bw + 4, y + 4, ACCENT);
 			if (hover && leftClick) {
 				ms.cycle();
 			}
 		} else if (s instanceof NumberSetting n) {
-			int trackW = 120;
-			int tx = x + w - trackW - 50;
-			int ty = y + 8;
-			double frac = (n.get() - n.min) / (n.max - n.min);
-			rr(g, tx, ty, trackW, 4, 2, OFF);
-			rr(g, tx, ty, Math.max(4, (int) (trackW * frac)), 4, 2, ACCENT);
-			rr(g, tx + (int) (trackW * frac) - 3, y + 6, 6, 8, 3, 0xFFFFFFFF);
 			String val = n.step >= 1 ? String.valueOf(n.intValue()) : String.format(Locale.ROOT, "%.2f", n.get());
-			text(g, val, x + w - 40, y + 6, TEXT_DIM);
-			if (hover && leftClick && in(mx, my, tx - 4, y, trackW + 8, h)) {
+			text(g, fit(s.name, w - this.font.width(val) - 14), x + 4, y + 3, TEXT);
+			text(g, val, x + w - 4 - this.font.width(val), y + 3, TEXT_DIM);
+			int tx = x + 6;
+			int tw = w - 12;
+			int ty = y + 17;
+			double frac = (n.get() - n.min) / (n.max - n.min);
+			rr(g, tx, ty, tw, 4, 2, OFF);
+			rr(g, tx, ty, Math.max(4, (int) (tw * frac)), 4, 2, ACCENT);
+			rr(g, tx + (int) (tw * frac) - 3, ty - 2, 6, 8, 3, 0xFFFFFFFF);
+			if (hover && leftClick && my >= y + 10) {
 				dragging = n;
-			}
-			if (dragging == n && leftHeld) {
-				double f = Math.max(0, Math.min(1, (mx - tx) / (double) trackW));
-				n.set(n.min + f * (n.max - n.min));
+				dragKind = 0;
+				dragTrackX = tx;
+				dragTrackW = tw;
+				updateSliderDrag(mx);
 			}
 		} else if (s instanceof ColorSetting c) {
-			int trackW = 90;
-			int tx = x + w - trackW * 2 - 40;
-			int ty = y + 6;
+			text(g, fit(s.name, w - 30), x + 4, y + 3, TEXT);
+			rr(g, x + w - 22, y + 3, 16, 10, 3, 0xFF000000 | c.get());
+			int tw = (w - 12 - 8) / 2;
+			int tx = x + 6;
+			int bx = tx + tw + 8;
+			int ty = y + 16;
 			float[] hsb = c.hsb();
-			// hue slider painted in segments
-			for (int i = 0; i < trackW; i += 3) {
-				int col = Color.HSBtoRGB(i / (float) trackW, 1f, 1f) | 0xFF000000;
-				g.fill(tx + i, ty, Math.min(tx + i + 3, tx + trackW), ty + 8, col);
+			for (int i = 0; i < tw; i += 3) {
+				int col = Color.HSBtoRGB(i / (float) tw, 1f, 1f) | 0xFF000000;
+				g.fill(tx + i, ty, Math.min(tx + i + 3, tx + tw), ty + 6, col);
 			}
-			g.fill(tx + (int) (hsb[0] * trackW) - 1, ty - 2, tx + (int) (hsb[0] * trackW) + 1, ty + 10, 0xFFFFFFFF);
-			// brightness slider
-			int bx = tx + trackW + 10;
-			for (int i = 0; i < trackW; i += 3) {
-				int v = (int) (255 * (i / (float) trackW));
-				g.fill(bx + i, ty, Math.min(bx + i + 3, bx + trackW), ty + 8, 0xFF000000 | (v << 16) | (v << 8) | v);
+			int hx = tx + (int) (hsb[0] * tw);
+			g.fill(hx - 1, ty - 2, hx + 1, ty + 8, 0xFFFFFFFF);
+			for (int i = 0; i < tw; i += 3) {
+				int v = (int) (255 * (i / (float) tw));
+				g.fill(bx + i, ty, Math.min(bx + i + 3, bx + tw), ty + 6, 0xFF000000 | (v << 16) | (v << 8) | v);
 			}
-			g.fill(bx + (int) (hsb[2] * trackW) - 1, ty - 2, bx + (int) (hsb[2] * trackW) + 1, ty + 10, 0xFFFFFFFF);
-			// preview
-			rr(g, x + w - 24, y + 4, 14, 12, 3, 0xFF000000 | c.get());
+			int vx = bx + (int) (hsb[2] * tw);
+			g.fill(vx - 1, ty - 2, vx + 1, ty + 8, 0xFFFFFFFF);
 
-			if (hover && leftClick) {
-				if (in(mx, my, tx - 3, y, trackW + 6, h)) {
+			if (hover && leftClick && my >= y + 10) {
+				if (in(mx, my, tx - 3, y + 10, tw + 6, 16)) {
 					dragging = c;
 					dragKind = 0;
-				} else if (in(mx, my, bx - 3, y, trackW + 6, h)) {
+					dragTrackX = tx;
+					dragTrackW = tw;
+					updateSliderDrag(mx);
+				} else if (in(mx, my, bx - 3, y + 10, tw + 6, 16)) {
 					dragging = c;
 					dragKind = 1;
-				}
-			}
-			if (dragging == c && leftHeld) {
-				if (dragKind == 0) {
-					float hue = (float) Math.max(0, Math.min(1, (mx - tx) / (double) trackW));
-					c.setHsb(hue, Math.max(hsb[1], 0.0f) == 0 ? 1f : hsb[1], hsb[2]);
-				} else {
-					float br = (float) Math.max(0.05, Math.min(1, (mx - bx) / (double) trackW));
-					c.setHsb(hsb[0], hsb[1], br);
+					dragTrackX = bx;
+					dragTrackW = tw;
+					updateSliderDrag(mx);
 				}
 			}
 		}
-		return y + h + 1;
+		return y + h;
 	}
 
 	private static String keyName(int key) {

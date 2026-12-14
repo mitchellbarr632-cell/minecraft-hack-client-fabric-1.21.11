@@ -21,7 +21,7 @@ public class XRay extends Module {
 	private final BoolSetting ancient = add(new BoolSetting("Show Obsidian", false));
 
 	public XRay() {
-		super("X-Ray", "Only draws selected blocks. Toggle ores below.", Category.RENDER);
+		super("X-Ray", "Only draws selected blocks. Toggle ores below.", Category.VISUAL);
 		for (OreTypes t : OreTypes.values()) {
 			boolean def = t != OreTypes.COAL && t != OreTypes.COPPER;
 			ores.put(t, add(new BoolSetting(t.label, def)));

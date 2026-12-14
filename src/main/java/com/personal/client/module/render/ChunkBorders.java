@@ -16,7 +16,7 @@ public class ChunkBorders extends Module {
 	private final ColorSetting color = add(new ColorSetting("Color", 0xFFD040));
 
 	public ChunkBorders() {
-		super("Chunk Borders", "Shows chunk edges around you.", Category.RENDER);
+		super("Chunk Borders", "Shows chunk edges around you.", Category.WORLD);
 	}
 
 	@Override

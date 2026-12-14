@@ -21,7 +21,7 @@ public class EntityEsp extends Module {
 	private final BoolSetting filled = add(new BoolSetting("Filled", false));
 
 	public EntityEsp() {
-		super("Entity ESP", "Boxes players, mobs and items through walls.", Category.RENDER);
+		super("Entity ESP", "Boxes players, mobs and items through walls.", Category.ESP);
 	}
 
 	@Override

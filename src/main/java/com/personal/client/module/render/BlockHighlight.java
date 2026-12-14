@@ -17,7 +17,7 @@ public class BlockHighlight extends Module {
 	private final NumberSetting fill = add(new NumberSetting("Fill Opacity", 60, 0, 255, 5));
 
 	public BlockHighlight() {
-		super("Block Highlight", "Highlights the block you are looking at.", Category.RENDER);
+		super("Block Highlight", "Highlights the block you are looking at.", Category.ESP);
 	}
 
 	@Override

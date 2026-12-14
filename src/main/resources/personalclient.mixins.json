@@ -3,7 +3,8 @@
 	"package": "com.personal.client.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
-		"BlockRenderMixin"
+		"BlockRenderMixin",
+		"GameRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0
