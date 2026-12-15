@@ -25,6 +25,7 @@ public class BlockFinder extends Module {
 	private final ColorSetting color = add(new ColorSetting("Color", 0x00E5FF));
 
 	private final Set<Block> targets = new HashSet<>();
+	private final com.personal.client.util.CachedScanner scanner = new com.personal.client.util.CachedScanner(100);
 	private final List<BlockPos> found = new ArrayList<>();
 	private String query = "";
 	private int ticks;
@@ -52,6 +53,7 @@ public class BlockFinder extends Module {
 		targets.clear();
 		targets.addAll(exact.isEmpty() ? partial : exact);
 		found.clear();
+		scanner.clear();
 		query = s;
 		ticks = 0;
 		setEnabled(!targets.isEmpty());
@@ -66,22 +68,29 @@ public class BlockFinder extends Module {
 	@Override
 	public void onDisable() {
 		found.clear();
+		scanner.clear();
 	}
 
 	@Override
 	public void onTick() {
-		if (targets.isEmpty() || mc.level == null || mc.player == null || ticks++ % 10 != 0) {
+		if (targets.isEmpty() || mc.level == null || mc.player == null || ticks++ % 5 != 0) {
 			return;
 		}
-		List<BlockPos> result = BlockScanner.scan(mc.level, mc.player.blockPosition(), range.intValue(),
-			maxBlocks.intValue(), state -> targets.contains(state.getBlock()));
+		List<BlockPos> result = scanner.query(mc.level, mc.player.blockPosition(), range.intValue(),
+			maxBlocks.intValue(), targets.hashCode(), ticks, 2, state -> targets.contains(state.getBlock()));
 		found.clear();
 		found.addAll(result);
 	}
 
 	@Override
 	public void onRender3D(float partialTick) {
+		if (mc.level == null) {
+			return;
+		}
 		for (BlockPos pos : found) {
+			if (!targets.contains(mc.level.getBlockState(pos).getBlock())) {
+				continue;
+			}
 			AABB box = new AABB(pos).deflate(0.02);
 			if (filled.get()) {
 				RenderUtil.filledBox(box, color.get(), 70);

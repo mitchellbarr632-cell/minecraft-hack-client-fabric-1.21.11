@@ -56,12 +56,20 @@ public enum OreTypes {
 		return test.test(state);
 	}
 
+	private static final OreTypes[] ALL = values();
+	/** Ore type depends only on the block, so look it up once per block instead of testing tags every time. */
+	private static final Map<Block, Integer> OF_CACHE = new ConcurrentHashMap<>();
+
 	public static OreTypes of(BlockState state) {
-		for (OreTypes t : values()) {
-			if (t.matches(state)) {
-				return t;
+		int i = OF_CACHE.computeIfAbsent(state.getBlock(), b -> {
+			BlockState def = b.defaultBlockState();
+			for (int k = 0; k < ALL.length; k++) {
+				if (ALL[k].matches(def)) {
+					return k;
+				}
 			}
-		}
-		return null;
+			return -1;
+		});
+		return i < 0 ? null : ALL[i];
 	}
 }

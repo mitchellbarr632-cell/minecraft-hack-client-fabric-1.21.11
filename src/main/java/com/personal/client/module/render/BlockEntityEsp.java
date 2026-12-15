@@ -30,11 +30,34 @@ public abstract class BlockEntityEsp extends Module {
 		return color.get();
 	}
 
+	private record Hit(AABB box, int color) {
+	}
+
+	private final java.util.List<Hit> hits = new java.util.ArrayList<>();
+	private int scanTicks;
+
+	/** Subclasses call this (from collectExtra) to add their own boxes to the cached result. */
+	protected final void addHit(AABB box, int rgb) {
+		hits.add(new Hit(box, rgb));
+	}
+
+	/** Hook: runs inside each rescan so subclasses can add non-block-entity targets. */
+	protected void collectExtra() {
+	}
+
 	@Override
-	public void onRender3D(float partialTick) {
-		if (mc.level == null || mc.player == null) {
+	public void onDisable() {
+		hits.clear();
+		scanTicks = 0;
+	}
+
+	/** Rescans twice a second; every frame only draws the saved result. */
+	@Override
+	public void onTick() {
+		if (mc.level == null || mc.player == null || scanTicks++ % 10 != 0) {
 			return;
 		}
+		hits.clear();
 		BlockPos p = mc.player.blockPosition();
 		int r = range.intValue();
 		double r2 = (double) r * r;
@@ -48,22 +71,27 @@ public abstract class BlockEntityEsp extends Module {
 					continue;
 				}
 				for (BlockEntity be : chunk.getBlockEntities().values()) {
-					if (!matches(be)) {
-						continue;
-					}
 					BlockPos bp = be.getBlockPos();
-					if (bp.distSqr(p) > r2) {
+					if (bp.distSqr(p) > r2 || !matches(be)) {
 						continue;
 					}
-					AABB box = new AABB(bp).deflate(0.04);
-					int col = colorFor(be);
-					if (fill.intValue() > 0) {
-						RenderUtil.filledBox(box, col, fill.intValue());
-					}
-					if (outline.get()) {
-						RenderUtil.outlineBox(box, col, 255);
-					}
+					hits.add(new Hit(new AABB(bp).deflate(0.04), colorFor(be)));
 				}
+			}
+		}
+		collectExtra();
+	}
+
+	@Override
+	public void onRender3D(float partialTick) {
+		int f = fill.intValue();
+		boolean o = outline.get();
+		for (Hit h : hits) {
+			if (f > 0) {
+				RenderUtil.filledBox(h.box(), h.color(), f);
+			}
+			if (o) {
+				RenderUtil.outlineBox(h.box(), h.color(), 255);
 			}
 		}
 	}

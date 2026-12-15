@@ -22,9 +22,12 @@ public class ItemCounter extends Module {
 		super("Item Counter", "Shows how many of your key items you carry.", Category.QOL);
 	}
 
+	private final List<String> lines = new ArrayList<>();
+	private int ticks;
+
 	@Override
-	public void onRenderHud(GuiGraphics g, float partialTick) {
-		if (mc.player == null) {
+	public void onTick() {
+		if (mc.player == null || ticks++ % 10 != 0) {
 			return;
 		}
 		int[] counts = new int[TRACKED.length];
@@ -40,12 +43,16 @@ public class ItemCounter extends Module {
 				}
 			}
 		}
-		List<String> lines = new ArrayList<>();
+		lines.clear();
 		for (int t = 0; t < TRACKED.length; t++) {
 			if (counts[t] > 0) {
 				lines.add(TRACKED[t].getName().getString() + "  x" + counts[t]);
 			}
 		}
+	}
+
+	@Override
+	public void onRenderHud(GuiGraphics g, float partialTick) {
 		if (lines.isEmpty()) {
 			return;
 		}

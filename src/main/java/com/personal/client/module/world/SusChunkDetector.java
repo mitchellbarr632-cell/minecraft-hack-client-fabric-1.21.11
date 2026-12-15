@@ -54,7 +54,7 @@ public class SusChunkDetector extends Module {
 	private final BoolSetting surface = add(new BoolSetting("Scan Surface", true));
 	private final NumberSetting amethystMin = add(new NumberSetting("Amethyst Clusters", 6, 1, 40, 1));
 	private final NumberSetting kelpMin = add(new NumberSetting("Kelp Height", 20, 5, 26, 1));
-	private final NumberSetting perTick = add(new NumberSetting("Chunks Per Tick", 2, 1, 8, 1));
+	private final NumberSetting perTick = add(new NumberSetting("Chunks Per Tick", 1, 1, 8, 1));
 	private final BoolSetting highlight = add(new BoolSetting("Highlight In World", true));
 	private final BoolSetting labels = add(new BoolSetting("Labels", true));
 	private final BoolSetting listHud = add(new BoolSetting("Show List", true));
@@ -148,7 +148,15 @@ public class SusChunkDetector extends Module {
 	}
 
 	// ------------------------------------------------------------------ public API (commands, HUD)
+	private List<Report> flaggedCache;
+	private long flaggedAt = -100;
+
+	/** Recomputed twice a second at most; the HUD and module list ask for it every frame. */
 	public List<Report> flagged() {
+		if (flaggedCache != null && tick - flaggedAt < 10) {
+			return flaggedCache;
+		}
+		flaggedAt = tick;
 		List<Report> out = new ArrayList<>();
 		for (Report r : reports.values()) {
 			if (r.score >= threshold.get()) {
@@ -156,10 +164,12 @@ public class SusChunkDetector extends Module {
 			}
 		}
 		out.sort(Comparator.comparingDouble((Report r) -> r.score).reversed());
+		flaggedCache = out;
 		return out;
 	}
 
 	public void clear() {
+		flaggedCache = null;
 		reports.clear();
 		pending.clear();
 	}
@@ -187,12 +197,17 @@ public class SusChunkDetector extends Module {
 		if (mc.level != lastLevel) {
 			lastLevel = mc.level;
 			clear();
+			tableBuilt = false;
+		}
+		if (!tableBuilt) {
+			buildTable();
 		}
 
 		if (tick % 20 == 1) {
 			refreshPending();
 		}
 		int budget = perTick.intValue();
+		long deadline = System.nanoTime() + 3_000_000L; // never spend more than ~3 ms of a tick here
 		while (budget-- > 0 && !pending.isEmpty()) {
 			ChunkPos cp = pending.remove(0);
 			LevelChunk chunk = mc.level.getChunkSource().getChunkNow(cp.x, cp.z);
@@ -207,6 +222,9 @@ public class SusChunkDetector extends Module {
 				int y = r.minY == Integer.MAX_VALUE ? mc.player.getBlockY() : (r.minY + r.maxY) / 2;
 				ModuleManager.INSTANCE.get(Waypoints.class)
 					.add("SUS " + cp.x + "," + cp.z, new BlockPos(cp.getMiddleBlockX(), y, cp.getMiddleBlockZ()), 0xFF5050);
+			}
+			if (System.nanoTime() > deadline) {
+				break;
 			}
 		}
 	}
@@ -238,13 +256,18 @@ public class SusChunkDetector extends Module {
 
 	private void buildTable() {
 		tableBuilt = true;
+		interesting.clear();
+		boolean netherDim = Dim.isNether(mc.level);
+		boolean endDim = Dim.isEnd(mc.level);
 		for (Block b : BuiltInRegistries.BLOCK) {
 			String path = BuiltInRegistries.BLOCK.getKey(b).getPath();
 			if (UNNATURAL.containsKey(path) || path.endsWith("shulker_box") || path.endsWith("_concrete")
 				|| path.contains("stained_glass") || path.endsWith("_wall_sign") || path.endsWith("_hanging_sign")) {
 				interesting.put(b, path);
 			}
-			if (WRONG_NETHER.containsKey(path) || WRONG_END.containsKey(path)) {
+			// Stone, dirt and so on are only "interesting" where they do not belong; scanning for them in the
+			// overworld would make every stone section look interesting and force a full scan of it.
+			if ((netherDim && WRONG_NETHER.containsKey(path)) || (endDim && WRONG_END.containsKey(path))) {
 				interesting.put(b, path);
 			}
 			String base = path.startsWith("deepslate_") ? path.substring("deepslate_".length()) : path;

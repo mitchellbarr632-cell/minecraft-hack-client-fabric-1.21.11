@@ -47,15 +47,28 @@ public class XRay extends Module {
 		if (t != null) {
 			return ores.get(t).get() && OreTypes.variantAllowed(variant.get(), state);
 		}
-		if (storage.get() && (state.is(Blocks.SPAWNER) || state.is(Blocks.CHEST) || state.is(Blocks.TRAPPED_CHEST)
-			|| state.is(Blocks.ENDER_CHEST) || state.is(Blocks.BARREL))) {
-			return true;
-		}
-		if (liquids.get() && state.is(Blocks.LAVA)) {
-			return true;
-		}
-		return ancient.get() && state.is(Blocks.OBSIDIAN);
+		int kind = KIND.computeIfAbsent(state.getBlock(), b -> {
+			BlockState d = b.defaultBlockState();
+			if (d.is(Blocks.SPAWNER) || d.is(Blocks.CHEST) || d.is(Blocks.TRAPPED_CHEST)
+				|| d.is(Blocks.ENDER_CHEST) || d.is(Blocks.BARREL)) {
+				return 1;
+			}
+			if (d.is(Blocks.LAVA)) {
+				return 2;
+			}
+			return d.is(Blocks.OBSIDIAN) ? 3 : 0;
+		});
+		return switch (kind) {
+			case 1 -> storage.get();
+			case 2 -> liquids.get();
+			case 3 -> ancient.get();
+			default -> false;
+		};
 	}
+
+	/** 0 nothing special, 1 storage, 2 lava, 3 obsidian. Cached because this runs for every block face. */
+	private static final java.util.Map<net.minecraft.world.level.block.Block, Integer> KIND =
+		new java.util.concurrent.ConcurrentHashMap<>();
 
 	@Override
 	public void onEnable() {

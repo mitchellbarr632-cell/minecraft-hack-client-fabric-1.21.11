@@ -24,6 +24,7 @@ public class OreEsp extends Module {
 	private final ModeSetting variant = addPinned(new ModeSetting("Variant", "Both", OreTypes.VARIANTS));
 	private final Map<OreTypes, BoolSetting> ores = new EnumMap<>(OreTypes.class);
 
+	private final com.personal.client.util.CachedScanner scanner = new com.personal.client.util.CachedScanner(100);
 	private final List<BlockPos> found = new ArrayList<>();
 	private int ticks;
 
@@ -38,17 +39,23 @@ public class OreEsp extends Module {
 	@Override
 	public void onDisable() {
 		found.clear();
+		scanner.clear();
 	}
 
 	@Override
 	public void onTick() {
-		if (ticks++ % 10 != 0 || mc.level == null || mc.player == null) {
+		if (ticks++ % 5 != 0 || mc.level == null || mc.player == null) {
 			return;
 		}
-		List<BlockPos> result = BlockScanner.scan(mc.level, mc.player.blockPosition(), range.intValue(),
-			maxBlocks.intValue(), state -> {
+		int sig = variant.get().hashCode();
+		for (OreTypes t : OreTypes.values()) {
+			sig = sig * 31 + (ores.get(t).get() ? 1 : 0);
+		}
+		String v = variant.get();
+		List<BlockPos> result = scanner.query(mc.level, mc.player.blockPosition(), range.intValue(),
+			maxBlocks.intValue(), sig, ticks, 2, state -> {
 				OreTypes t = OreTypes.of(state);
-				return t != null && ores.get(t).get() && OreTypes.variantAllowed(variant.get(), state);
+				return t != null && ores.get(t).get() && OreTypes.variantAllowed(v, state);
 			});
 		found.clear();
 		found.addAll(result);

@@ -53,9 +53,15 @@ public final class RenderUtil {
 		end();
 		pose = new Matrix4f(matrix);
 		cam = camera;
-		allocator = new ByteBufferBuilder(1 << 19);
-		buffer = new BufferBuilder(allocator, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 		active = true;
+	}
+
+	/** The buffer is only created when the first box of a frame is added, so frames with no ESP cost nothing. */
+	private static void ensureBuffer() {
+		if (buffer == null) {
+			allocator = new ByteBufferBuilder(1 << 16);
+			buffer = new BufferBuilder(allocator, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+		}
 	}
 
 	public static void end() {
@@ -63,6 +69,9 @@ public final class RenderUtil {
 			return;
 		}
 		active = false;
+		if (buffer == null) {
+			return;
+		}
 		try {
 			MeshData mesh = buffer.build();
 			if (mesh != null) {
@@ -104,22 +113,19 @@ public final class RenderUtil {
 		int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, bl = rgb & 255;
 		double x0 = b.minX, y0 = b.minY, z0 = b.minZ, x1 = b.maxX, y1 = b.maxY, z1 = b.maxZ;
 
-		// four edges along X, Y and Z each
-		for (double y : new double[]{y0, y1}) {
-			for (double z : new double[]{z0, z1}) {
-				box(x0 - t, y - t, z - t, x1 + t, y + t, z + t, r, g, bl, alpha);
-			}
-		}
-		for (double x : new double[]{x0, x1}) {
-			for (double z : new double[]{z0, z1}) {
-				box(x - t, y0 - t, z - t, x + t, y1 + t, z + t, r, g, bl, alpha);
-			}
-		}
-		for (double x : new double[]{x0, x1}) {
-			for (double y : new double[]{y0, y1}) {
-				box(x - t, y - t, z0 - t, x + t, y + t, z1 + t, r, g, bl, alpha);
-			}
-		}
+		// four edges along X, Y and Z each (written out so nothing is allocated per box)
+		box(x0 - t, y0 - t, z0 - t, x1 + t, y0 + t, z0 + t, r, g, bl, alpha);
+		box(x0 - t, y0 - t, z1 - t, x1 + t, y0 + t, z1 + t, r, g, bl, alpha);
+		box(x0 - t, y1 - t, z0 - t, x1 + t, y1 + t, z0 + t, r, g, bl, alpha);
+		box(x0 - t, y1 - t, z1 - t, x1 + t, y1 + t, z1 + t, r, g, bl, alpha);
+		box(x0 - t, y0 - t, z0 - t, x0 + t, y1 + t, z0 + t, r, g, bl, alpha);
+		box(x0 - t, y0 - t, z1 - t, x0 + t, y1 + t, z1 + t, r, g, bl, alpha);
+		box(x1 - t, y0 - t, z0 - t, x1 + t, y1 + t, z0 + t, r, g, bl, alpha);
+		box(x1 - t, y0 - t, z1 - t, x1 + t, y1 + t, z1 + t, r, g, bl, alpha);
+		box(x0 - t, y0 - t, z0 - t, x0 + t, y0 + t, z1 + t, r, g, bl, alpha);
+		box(x0 - t, y1 - t, z0 - t, x0 + t, y1 + t, z1 + t, r, g, bl, alpha);
+		box(x1 - t, y0 - t, z0 - t, x1 + t, y0 + t, z1 + t, r, g, bl, alpha);
+		box(x1 - t, y1 - t, z0 - t, x1 + t, y1 + t, z1 + t, r, g, bl, alpha);
 	}
 
 	/** A thin vertical line, used for chunk borders. */
@@ -140,6 +146,7 @@ public final class RenderUtil {
 	}
 
 	private static void box(double x0, double y0, double z0, double x1, double y1, double z1, int r, int g, int b, int a) {
+		ensureBuffer();
 		float ax = (float) (x0 - cam.x), ay = (float) (y0 - cam.y), az = (float) (z0 - cam.z);
 		float bx = (float) (x1 - cam.x), by = (float) (y1 - cam.y), bz = (float) (z1 - cam.z);
 

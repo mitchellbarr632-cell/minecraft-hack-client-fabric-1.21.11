@@ -67,12 +67,21 @@ public class Trajectories extends Module {
 		if (ph == null || ph[0] <= 0.2) {
 			return;
 		}
+		candidates.clear();
+		if (targets.get()) {
+			double lim = 80.0 * 80.0;
+			for (Entity e : mc.level.entitiesForRendering()) {
+				if (e != mc.player && e instanceof LivingEntity && !e.isSpectator() && e.distanceToSqr(mc.player) < lim) {
+					candidates.add(e);
+				}
+			}
+		}
 		Vec3 pos = mc.player.getEyePosition(partialTick).subtract(0, 0.1, 0);
 		Vec3 vel = mc.player.getViewVector(partialTick).scale(ph[0]);
 		double gravity = ph[1];
 		int minY = mc.level.getMinY();
 
-		for (int i = 0; i < 300; i++) {
+		for (int i = 0; i < 200; i++) {
 			Vec3 next = pos.add(vel);
 			BlockHitResult hit = mc.level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER,
 				ClipContext.Fluid.NONE, mc.player));
@@ -105,6 +114,8 @@ public class Trajectories extends Module {
 		}
 	}
 
+	private final java.util.List<Entity> candidates = new java.util.ArrayList<>();
+
 	private void segment(Vec3 a, Vec3 b) {
 		Vec3 mid = a.add(b).scale(0.5);
 		RenderUtil.filledBox(new AABB(mid, mid).inflate(0.03), 0x55FF55, 255);
@@ -113,10 +124,7 @@ public class Trajectories extends Module {
 	private Entity firstEntityOnSegment(Vec3 a, Vec3 b) {
 		Entity best = null;
 		double bestDist = Double.MAX_VALUE;
-		for (Entity e : mc.level.entitiesForRendering()) {
-			if (e == mc.player || !(e instanceof LivingEntity) || e.isSpectator()) {
-				continue;
-			}
+		for (Entity e : candidates) {
 			Optional<Vec3> hit = e.getBoundingBox().inflate(0.3).clip(a, b);
 			if (hit.isPresent()) {
 				double d = hit.get().distanceToSqr(a);

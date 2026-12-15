@@ -1,6 +1,5 @@
 package com.personal.client.module.render;
 
-import com.personal.client.render.RenderUtil;
 import com.personal.client.setting.BoolSetting;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
@@ -23,10 +22,7 @@ public class SignFrameEsp extends BlockEntityEsp {
 	}
 
 	@Override
-	public void onRender3D(float partialTick) {
-		if (signs.get()) {
-			super.onRender3D(partialTick);
-		}
+	protected void collectExtra() {
 		if (!frames.get() || mc.level == null || mc.player == null) {
 			return;
 		}
@@ -39,13 +35,7 @@ public class SignFrameEsp extends BlockEntityEsp {
 			if (onlyFilled.get() && frame.getItem().isEmpty()) {
 				continue;
 			}
-			var box = e.getBoundingBox();
-			if (fill.intValue() > 0) {
-				RenderUtil.filledBox(box, color.get(), fill.intValue());
-			}
-			if (outline.get()) {
-				RenderUtil.outlineBox(box, color.get(), 255);
-			}
+			addHit(e.getBoundingBox(), color.get());
 		}
 	}
 }

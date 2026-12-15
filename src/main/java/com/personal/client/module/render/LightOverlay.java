@@ -39,7 +39,7 @@ public class LightOverlay extends Module {
 
 	@Override
 	public void onTick() {
-		if (ticks++ % 10 != 0 || mc.level == null || mc.player == null) {
+		if (ticks++ % 20 != 0 || mc.level == null || mc.player == null) {
 			return;
 		}
 		tiles.clear();
@@ -54,7 +54,7 @@ public class LightOverlay extends Module {
 						continue;
 					}
 					BlockState here = mc.level.getBlockState(pos);
-					if (!here.getCollisionShape(mc.level, pos).isEmpty() || !here.getFluidState().isEmpty()) {
+					if (!here.isAir() && (!here.getCollisionShape(mc.level, pos).isEmpty() || !here.getFluidState().isEmpty())) {
 						continue;
 					}
 					BlockPos below = pos.below();
