@@ -25,9 +25,26 @@ public final class ClientCommands {
 			dispatcher.register(ClientCommandManager.literal("sus")
 				.executes(ctx -> listSus(10))
 				.then(ClientCommandManager.literal("list").executes(ctx -> listSus(25)))
+				.then(ClientCommandManager.literal("alert").executes(ctx -> {
+					ModuleManager.INSTANCE.get(com.personal.client.module.world.StaffDetector.class).test();
+					return 1;
+				}))
 				.then(ClientCommandManager.literal("clear").executes(ctx -> {
 					ModuleManager.INSTANCE.get(SusChunkDetector.class).clear();
 					say("Sus chunk results cleared; rescanning.");
+					return 1;
+				})));
+
+			dispatcher.register(ClientCommandManager.literal("find")
+				.then(ClientCommandManager.literal("off").executes(ctx -> {
+					ModuleManager.INSTANCE.get(com.personal.client.module.render.BlockFinder.class).setEnabled(false);
+					say("Block Finder off.");
+					return 1;
+				}))
+				.then(ClientCommandManager.argument("block", StringArgumentType.greedyString()).executes(ctx -> {
+					String q = StringArgumentType.getString(ctx, "block");
+					int n = ModuleManager.INSTANCE.get(com.personal.client.module.render.BlockFinder.class).setQuery(q);
+					say(n == 0 ? "No block matches '" + q + "'." : "Finding '" + q + "' (" + n + " block type" + (n == 1 ? "" : "s") + ").");
 					return 1;
 				})));
 

@@ -5,7 +5,8 @@ public enum Category {
 	ESP("ESP"),
 	VISUAL("Visual"),
 	WORLD("World"),
-	UTILITY("Utility");
+	AUTOMATION("Automation"),
+	QOL("Quality of Life");
 
 	public final String label;
 

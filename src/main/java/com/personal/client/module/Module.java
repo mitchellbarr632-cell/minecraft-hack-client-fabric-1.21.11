@@ -31,6 +31,12 @@ public abstract class Module {
 		return setting;
 	}
 
+	/** Like add(), but the setting is always visible under the module row in the menu. */
+	protected <S extends Setting<?>> S addPinned(S setting) {
+		setting.pinned = true;
+		return add(setting);
+	}
+
 	public boolean isEnabled() {
 		return enabled;
 	}

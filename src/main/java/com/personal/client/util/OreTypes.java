@@ -4,6 +4,11 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.Block;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 /** Ore groups shared by X-Ray and Ore ESP. */
@@ -27,6 +32,24 @@ public enum OreTypes {
 		this.label = label;
 		this.color = color;
 		this.test = test;
+	}
+
+	public static final String[] VARIANTS = {"Both", "Normal Only", "Deepslate Only"};
+	private static final Map<Block, Boolean> DEEPSLATE = new ConcurrentHashMap<>();
+
+	/** True for deepslate_diamond_ore, deepslate_iron_ore and so on. */
+	public static boolean isDeepslate(BlockState state) {
+		return DEEPSLATE.computeIfAbsent(state.getBlock(),
+			b -> BuiltInRegistries.BLOCK.getKey(b).getPath().startsWith("deepslate_"));
+	}
+
+	/** Applies the Both / Normal Only / Deepslate Only choice. */
+	public static boolean variantAllowed(String variant, BlockState state) {
+		if ("Both".equals(variant)) {
+			return true;
+		}
+		boolean deep = isDeepslate(state);
+		return "Deepslate Only".equals(variant) ? deep : !deep;
 	}
 
 	public boolean matches(BlockState state) {

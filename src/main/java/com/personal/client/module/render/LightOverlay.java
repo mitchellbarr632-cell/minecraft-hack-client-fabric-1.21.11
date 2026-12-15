@@ -3,6 +3,7 @@ package com.personal.client.module.render;
 import com.personal.client.module.Category;
 import com.personal.client.module.Module;
 import com.personal.client.render.RenderUtil;
+import com.personal.client.setting.BoolSetting;
 import com.personal.client.setting.NumberSetting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -17,6 +18,8 @@ import java.util.List;
  * Yellow: block light 0 but sky light present (spawnable at night). Rescans every half second.
  */
 public class LightOverlay extends Module {
+	private final BoolSetting limitY = addPinned(new BoolSetting("Ignore Above Y", false));
+	private final NumberSetting maxY = addPinned(new NumberSetting("Max Y Level", 16, -64, 320, 1));
 	private final NumberSetting range = add(new NumberSetting("Range", 10, 3, 24, 1));
 
 	private record Tile(BlockPos pos, boolean always) {
@@ -47,6 +50,9 @@ public class LightOverlay extends Module {
 			for (int y = -r / 2; y <= r / 2; y++) {
 				for (int z = -r; z <= r; z++) {
 					pos.set(c.getX() + x, c.getY() + y, c.getZ() + z);
+					if (limitY.get() && pos.getY() > maxY.intValue()) {
+						continue;
+					}
 					BlockState here = mc.level.getBlockState(pos);
 					if (!here.getCollisionShape(mc.level, pos).isEmpty() || !here.getFluidState().isEmpty()) {
 						continue;

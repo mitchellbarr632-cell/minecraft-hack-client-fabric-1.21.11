@@ -32,7 +32,7 @@ public class EntityEsp extends Module {
 		double r2 = range.get() * range.get();
 		Entity viewer = mc.getCameraEntity();
 		for (Entity e : mc.level.entitiesForRendering()) {
-			if (e == viewer || e == mc.player && viewer == mc.player || e.isInvisibleTo(mc.player) && !(e instanceof Player)) {
+			if (e instanceof com.personal.client.render.GhostPlayer || e == viewer || e == mc.player && viewer == mc.player || e.isInvisibleTo(mc.player) && !(e instanceof Player)) {
 				continue;
 			}
 			if (e.distanceToSqr(mc.player) > r2) {

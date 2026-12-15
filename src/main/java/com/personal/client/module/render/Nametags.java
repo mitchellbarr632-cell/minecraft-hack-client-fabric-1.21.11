@@ -26,7 +26,7 @@ public class Nametags extends Module {
 		}
 		double r2 = range.get() * range.get();
 		for (Player p : mc.level.players()) {
-			if (p == mc.player || p == mc.getCameraEntity() || p.distanceToSqr(mc.player) > r2) {
+			if (p instanceof com.personal.client.render.GhostPlayer || p == mc.player || p == mc.getCameraEntity() || p.distanceToSqr(mc.player) > r2) {
 				continue;
 			}
 			Vec3 at = p.getPosition(partialTick).add(0, p.getBbHeight() + 0.45, 0);

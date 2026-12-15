@@ -1,23 +1,27 @@
 package com.personal.client.module;
 
 import com.personal.client.gui.ClickGuiScreen;
-import com.personal.client.module.render.BarrelEsp;
 import com.personal.client.module.render.BlockHighlight;
-import com.personal.client.module.render.ChestEsp;
 import com.personal.client.module.render.ChunkBorders;
 import com.personal.client.module.render.EntityEsp;
 import com.personal.client.module.render.Freecam;
 import com.personal.client.module.render.Fullbright;
-import com.personal.client.module.render.HopperEsp;
 import com.personal.client.module.render.LightOverlay;
-import com.personal.client.module.render.MiscStorageEsp;
 import com.personal.client.module.render.Nametags;
 import com.personal.client.module.render.OreEsp;
+import com.personal.client.module.render.StorageEsp;
+import com.personal.client.module.render.BlockFinder;
+import com.personal.client.module.render.SignFrameEsp;
+import com.personal.client.module.render.Trajectories;
 import com.personal.client.module.render.XRay;
+import com.personal.client.module.automation.*;
+import com.personal.client.module.qol.*;
 import com.personal.client.module.utility.CoordsHud;
 import com.personal.client.module.utility.ModuleList;
 import com.personal.client.module.utility.Waypoints;
 import com.personal.client.module.world.SusChunkDetector;
+import com.personal.client.module.world.SoundDetector;
+import com.personal.client.module.world.StaffDetector;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import org.lwjgl.glfw.GLFW;
@@ -30,7 +34,7 @@ import java.util.Map;
 public final class ModuleManager {
 	public static final ModuleManager INSTANCE = new ModuleManager();
 
-	public static final int DEFAULT_MENU_KEY = GLFW.GLFW_KEY_P;
+	public static final int DEFAULT_MENU_KEY = GLFW.GLFW_KEY_B;
 
 	public final List<Module> modules = new ArrayList<>();
 	public int menuKey = DEFAULT_MENU_KEY;
@@ -42,10 +46,10 @@ public final class ModuleManager {
 
 	public void init() {
 		// Render
-		modules.add(new ChestEsp());
-		modules.add(new BarrelEsp());
-		modules.add(new HopperEsp());
-		modules.add(new MiscStorageEsp());
+		modules.add(new StorageEsp());
+		modules.add(new SignFrameEsp());
+		modules.add(new BlockFinder());
+		modules.add(new Trajectories());
 		modules.add(new XRay());
 		modules.add(new Fullbright());
 		modules.add(new OreEsp());
@@ -58,7 +62,23 @@ public final class ModuleManager {
 		// World
 		modules.add(new SusChunkDetector());
 		modules.add(new Waypoints());
-		// Utility
+		modules.add(new SoundDetector());
+		modules.add(new StaffDetector());
+		// Automation
+		modules.add(new AutoEat());
+		modules.add(new AutoTotem());
+		modules.add(new AutoArmor());
+		modules.add(new AutoFish());
+		modules.add(new AutoMine());
+		modules.add(new AfkMine());
+		modules.add(new AutoBridge());
+		// Quality of life
+		modules.add(new AntiAfk());
+		modules.add(new FastPlace());
+		modules.add(new AutoRespawn());
+		modules.add(new ItemCounter());
+		modules.add(new InventorySorter());
+		modules.add(new MoveAll());
 		modules.add(new CoordsHud());
 		modules.add(new ModuleList());
 	}

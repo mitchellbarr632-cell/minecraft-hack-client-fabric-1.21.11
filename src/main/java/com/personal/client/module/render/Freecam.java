@@ -2,11 +2,16 @@ package com.personal.client.module.render;
 
 import com.personal.client.module.Category;
 import com.personal.client.module.Module;
+import com.mojang.authlib.GameProfile;
+import com.personal.client.render.GhostPlayer;
+import com.personal.client.setting.BoolSetting;
 import com.personal.client.setting.NumberSetting;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import java.util.UUID;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
@@ -26,9 +31,19 @@ import org.lwjgl.glfw.GLFW;
  *    released every tick so the body does not walk away.
  */
 public class Freecam extends Module {
-	private final NumberSetting speed = add(new NumberSetting("Speed", 2.0, 0.2, 8.0, 0.1));
+	private final NumberSetting speed = add(new NumberSetting("Speed", 2.0, 0.2, 10.0, 0.1));
+
+	private final NumberSetting smooth = add(new NumberSetting("Smoothing", 0.5, 0.0, 0.9, 0.05));
+	private final BoolSetting keepActions = add(new BoolSetting("Keep Moving / Mining", true));
+	private final BoolSetting showBody = add(new BoolSetting("Show My Body", true));
 
 	private static volatile boolean active;
+
+	/** Keys that were held when Freecam was switched on; they stay held for the real player. */
+	private boolean fUp, fDown, fLeft, fRight, fJump, fShift, fSprint, fAttack, fUse;
+	private Vec3 velocity = Vec3.ZERO;
+	private GhostPlayer ghost;
+	private UUID realUuid;
 
 	private ArmorStand camera;
 	private Vec3 prevEye = Vec3.ZERO;
@@ -71,6 +86,17 @@ public class Freecam extends Module {
 		lockPitch = mc.player.getXRot();
 		camYaw = lockYaw;
 		camPitch = lockPitch;
+		velocity = Vec3.ZERO;
+		var o = mc.options;
+		fUp = o.keyUp.isDown();
+		fDown = o.keyDown.isDown();
+		fLeft = o.keyLeft.isDown();
+		fRight = o.keyRight.isDown();
+		fJump = o.keyJump.isDown();
+		fShift = o.keyShift.isDown();
+		fSprint = o.keySprint.isDown();
+		fAttack = o.keyAttack.isDown();
+		fUse = o.keyUse.isDown();
 
 		camera = new ArmorStand(mc.level, mc.player.getX(), mc.player.getY(), mc.player.getZ());
 		camera.setNoGravity(true);
@@ -80,30 +106,115 @@ public class Freecam extends Module {
 		place(eye);
 		mc.setCameraEntity(camera);
 		active = true;
+		if (showBody.get()) {
+			spawnGhost();
+		}
+	}
+
+	private void spawnGhost() {
+		try {
+			GameProfile profile = mc.player.getGameProfile();
+			realUuid = mc.player.getUUID();
+			ghost = new GhostPlayer(mc.level, profile);
+			// Unique id and uuid while it is added, so it cannot clash with the real player or the server's entities.
+			ghost.setId(2_000_000_000 + (int) (Math.random() * 1_000_000));
+			ghost.setUUID(UUID.randomUUID());
+			ghost.setNoGravity(true);
+			mc.level.addEntity(ghost);
+			// Back to the real uuid so the game finds your skin for it.
+			ghost.setUUID(realUuid);
+			syncGhost(1.0f);
+		} catch (Throwable t) {
+			System.err.println("[Sus Client] Could not show body in Freecam: " + t);
+			ghost = null;
+		}
+	}
+
+	private void removeGhost() {
+		if (ghost != null) {
+			try {
+				ghost.setUUID(UUID.randomUUID());
+				ghost.discard();
+			} catch (Throwable t) {
+				System.err.println("[Sus Client] Could not remove Freecam body: " + t);
+			}
+			ghost = null;
+		}
+	}
+
+	/** Copies the real player's position, pose, held items and arm swing onto the body copy. */
+	private void syncGhost(float partialTick) {
+		if (ghost == null || mc.player == null) {
+			return;
+		}
+		LocalPlayer p = mc.player;
+		Vec3 pos = p.getPosition(partialTick);
+		ghost.setPos(pos.x, pos.y, pos.z);
+		ghost.setYRot(lockYaw);
+		ghost.setXRot(lockPitch);
+		ghost.yRotO = lockYaw;
+		ghost.xRotO = lockPitch;
+		ghost.yHeadRot = lockYaw;
+		ghost.yHeadRotO = lockYaw;
+		ghost.yBodyRot = p.yBodyRot;
+		ghost.yBodyRotO = p.yBodyRotO;
+		ghost.setPose(p.getPose());
+		ghost.setSprinting(p.isSprinting());
+		ghost.setShiftKeyDown(p.isShiftKeyDown());
+		ghost.setOnGround(p.onGround());
+		ghost.swinging = p.swinging;
+		ghost.swingTime = p.swingTime;
+		ghost.attackAnim = p.attackAnim;
+		ghost.oAttackAnim = p.oAttackAnim;
+	}
+
+	private void copyEquipment() {
+		if (ghost == null || mc.player == null) {
+			return;
+		}
+		for (EquipmentSlot slot : EquipmentSlot.values()) {
+			ghost.setItemSlot(slot, mc.player.getItemBySlot(slot).copy());
+		}
+		// Lets the copy's legs swing while you walk.
+		ghost.setDeltaMovement(mc.player.getDeltaMovement());
 	}
 
 	@Override
 	public void onDisable() {
 		active = false;
+		removeGhost();
 		if (mc.player != null) {
 			mc.setCameraEntity(mc.player);
 			holdBody();
 		}
+		// Hand the keys back to what is physically held right now.
+		try {
+			KeyMapping.setAll();
+		} catch (Throwable t) {
+			// ignored
+		}
 		camera = null;
 	}
 
+	/**
+	 * The real player gets the keys that were held when Freecam started (or nothing, if Keep Moving is
+	 * off), so it carries on walking, mining or using an item while the camera is flown with WASD.
+	 */
 	private void releaseMovementKeys() {
-		unpress(mc.options.keyUp);
-		unpress(mc.options.keyDown);
-		unpress(mc.options.keyLeft);
-		unpress(mc.options.keyRight);
-		unpress(mc.options.keyJump);
-		unpress(mc.options.keyShift);
-		unpress(mc.options.keySprint);
-	}
-
-	private static void unpress(KeyMapping key) {
-		key.setDown(false);
+		boolean k = keepActions.get();
+		mc.options.keyUp.setDown(k && fUp);
+		mc.options.keyDown.setDown(k && fDown);
+		mc.options.keyLeft.setDown(k && fLeft);
+		mc.options.keyRight.setDown(k && fRight);
+		mc.options.keyJump.setDown(k && fJump);
+		mc.options.keyShift.setDown(k && fShift);
+		mc.options.keySprint.setDown(k && fSprint);
+		if (k && fAttack) {
+			mc.options.keyAttack.setDown(true);
+		}
+		if (k && fUse) {
+			mc.options.keyUse.setDown(true);
+		}
 	}
 
 	/** Once per tick: move the camera's target position. */
@@ -132,11 +243,17 @@ public class Freecam extends Module {
 			Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
 
 			Vec3 move = look.scale(fwd).add(right.scale(side)).add(0, up, 0);
-			if (move.lengthSqr() > 0) {
-				// 1.0 blocks per tick at speed 1 (twice the previous version).
-				eye = eye.add(move.normalize().scale(speed.get()));
-			}
+			Vec3 target = move.lengthSqr() > 0 ? move.normalize().scale(speed.get()) : Vec3.ZERO;
+			// Ease towards the wanted speed so starting and stopping feel smooth.
+			velocity = velocity.add(target.subtract(velocity).scale(1.0 - smooth.get()));
+		} else {
+			velocity = velocity.scale(0.5);
 		}
+		if (velocity.lengthSqr() < 1.0E-6) {
+			velocity = Vec3.ZERO;
+		}
+		eye = eye.add(velocity);
+		copyEquipment();
 	}
 
 	/**
@@ -156,6 +273,7 @@ public class Freecam extends Module {
 		camPitch = Math.max(-90f, Math.min(90f, camPitch + dPitch));
 		holdBody();
 		place(prevEye.lerp(eye, partialTick));
+		syncGhost(partialTick);
 	}
 
 	/** Puts the real player back to the locked rotation, including the "previous" values used for smoothing. */

@@ -9,14 +9,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** Top-right list of active modules, longest first. */
+/** Top-right "SUSCLIENT" title with the list of active modules underneath, longest first. */
 public class ModuleList extends Module {
 	public ModuleList() {
-		super("Module List", "Shows enabled modules on screen.", Category.UTILITY);
-	}
-
-	@Override
-	public void onEnable() {
+		super("Module List", "SUSCLIENT title and active modules, top right.", Category.QOL);
 	}
 
 	@Override
@@ -31,8 +27,16 @@ public class ModuleList extends Module {
 		}
 		labels.sort(Comparator.comparingInt((String s) -> mc.font.width(s)).reversed());
 
-		int y = 4;
 		int right = g.guiWidth() - 4;
+		int y = 4;
+
+		String title = "SUSCLIENT";
+		int tw = mc.font.width(title);
+		g.fill(right - tw - 10, y, right, y + 13, 0xAA000000);
+		g.fill(right - 2, y, right, y + 13, 0xFF6C8CFF);
+		g.drawString(mc.font, title, right - tw - 6, y + 3, 0xFF8FA8FF, true);
+		y += 14;
+
 		for (String s : labels) {
 			int w = mc.font.width(s);
 			g.fill(right - w - 8, y, right, y + 11, 0x99000000);

@@ -15,7 +15,7 @@ public class CoordsHud extends Module {
 	private final BoolSetting other = add(new BoolSetting("Show Nether/Overworld", true));
 
 	public CoordsHud() {
-		super("Coordinates", "Coordinates and chunk info HUD.", Category.UTILITY);
+		super("Coordinates", "Coordinates and chunk info HUD.", Category.QOL);
 	}
 
 	@Override

@@ -33,22 +33,22 @@ import java.util.Set;
  * Screen methods overridden are ones whose signatures have not changed between versions.
  */
 public class ClickGuiScreen extends Screen {
-	private static final int PANEL_W = 150;
-	private static final int HEADER_H = 20;
-	private static final int ROW_H = 18;
+	private static final int PANEL_W = 160;
+	private static final int HEADER_H = 26;
+	private static final int ROW_H = 19;
 	private static final int SET_H = 16;
 	private static final int SET2_H = 26;
 
-	private static final int BG = 0xF0101218;
-	private static final int HEADER = 0xFF171B26;
-	private static final int ROW = 0xFF1A1D26;
-	private static final int ROW_HOVER = 0xFF232839;
-	private static final int ROW_ON = 0xFF1D2440;
-	private static final int SET_BG = 0xFF13161E;
-	private static final int ACCENT = 0xFF6C8CFF;
-	private static final int TEXT = 0xFFE8EAF0;
-	private static final int TEXT_DIM = 0xFF8A90A0;
-	private static final int OFF = 0xFF2C3040;
+	private static final int BG = 0xE60C0C0F;
+	private static final int HEADER = 0xF2111114;
+	private static final int ROW = 0x00000000;
+	private static final int ROW_HOVER = 0xFF1C1C22;
+	private static final int ROW_ON = 0x00000000;
+	private static final int SET_BG = 0xFF131318;
+	private static final int ACCENT = 0xFFB794FF;
+	private static final int TEXT = 0xFFF2F2F6;
+	private static final int TEXT_DIM = 0xFF7A7A88;
+	private static final int OFF = 0xFF34343E;
 
 	/** One column. Kept in statics so positions and folded state survive closing and reopening the menu. */
 	private static final class Panel {
@@ -104,7 +104,7 @@ public class ClickGuiScreen extends Screen {
 
 	public ClickGuiScreen() {
 		super(Component.literal("Sus Client"));
-		// Treat keys that are already held (such as the P that opened us) as "not newly pressed".
+		// Treat keys that are already held (such as the B that opened us) as "not newly pressed".
 		long w = GLFW.glfwGetCurrentContext();
 		for (int k = 32; k <= 348; k++) {
 			keyState.put(k, w != 0L && GLFW.glfwGetKey(w, k) == GLFW.GLFW_PRESS);
@@ -231,9 +231,28 @@ public class ClickGuiScreen extends Screen {
 	}
 
 	private void switchWidget(GuiGraphics g, int x, int y, boolean on) {
-		rr(g, x, y, 24, 12, 6, on ? ACCENT : OFF);
-		int knob = on ? x + 13 : x + 1;
-		rr(g, knob, y + 1, 10, 10, 5, 0xFFFFFFFF);
+		rr(g, x, y, 22, 11, 5, on ? ACCENT : OFF);
+		int knob = on ? x + 12 : x + 1;
+		rr(g, knob, y + 1, 9, 9, 4, on ? 0xFF14141A : 0xFFB8B8C4);
+	}
+
+	private void boldText(GuiGraphics g, String s, int x, int y, int color) {
+		g.drawString(this.font, Component.literal(s).withStyle(net.minecraft.ChatFormatting.BOLD), x, y, color, false);
+	}
+
+	/** Small down / right pointing triangle used as the drop-down marker. */
+	private void chevron(GuiGraphics g, int x, int y, boolean open, int color) {
+		if (open) {
+			g.fill(x, y, x + 7, y + 1, color);
+			g.fill(x + 1, y + 1, x + 6, y + 2, color);
+			g.fill(x + 2, y + 2, x + 5, y + 3, color);
+			g.fill(x + 3, y + 3, x + 4, y + 4, color);
+		} else {
+			g.fill(x, y, x + 1, y + 7, color);
+			g.fill(x + 1, y + 1, x + 2, y + 6, color);
+			g.fill(x + 2, y + 2, x + 3, y + 5, color);
+			g.fill(x + 3, y + 3, x + 4, y + 4, color);
+		}
 	}
 
 	private static boolean in(double mx, double my, int x, int y, int w, int h) {
@@ -278,11 +297,24 @@ public class ClickGuiScreen extends Screen {
 		return (s instanceof NumberSetting || s instanceof ColorSetting) ? SET2_H : SET_H;
 	}
 
-	/** Height of the keybind row plus all setting rows of a module. */
+	/** Height of the keybind row plus all non-pinned setting rows of a module. */
 	private static int settingsHeight(Module m) {
 		int h = SET_H;
 		for (Setting<?> s : m.settings) {
-			h += rowHeight(s);
+			if (!s.pinned) {
+				h += rowHeight(s);
+			}
+		}
+		return h;
+	}
+
+	/** Height of the settings that are always visible under the module row. */
+	private static int pinnedHeight(Module m) {
+		int h = 0;
+		for (Setting<?> s : m.settings) {
+			if (s.pinned) {
+				h += rowHeight(s);
+			}
 		}
 		return h;
 	}
@@ -291,6 +323,9 @@ public class ClickGuiScreen extends Screen {
 		int h = 2;
 		for (Module m : modules) {
 			h += ROW_H;
+			if (pinnedHeight(m) > 0) {
+				h += pinnedHeight(m) + 4;
+			}
 			if (expanded.contains(m)) {
 				h += settingsHeight(m) + 4;
 			}
@@ -383,7 +418,7 @@ public class ClickGuiScreen extends Screen {
 		}
 
 		// Hint line
-		String hint = "Left click: toggle   |   Right click: keybind & settings   |   Drag a header to move   |   P or ESC: close";
+		String hint = "Left click: toggle   |   Right click or arrow: keybind & settings   |   Drag a header to move   |   B or ESC: close";
 		text(g, hint, (this.width - this.font.width(hint)) / 2, this.height - 12, TEXT_DIM);
 	}
 
@@ -430,12 +465,10 @@ public class ClickGuiScreen extends Screen {
 		int py = p.y;
 		boolean hov = hover == p;
 
-		rr(g, px, py, PANEL_W, p.height(), 5, BG);
-		rr(g, px, py, PANEL_W, HEADER_H, 5, HEADER);
-		if (p.open) {
-			g.fill(px + 6, py + HEADER_H - 1, px + PANEL_W - 6, py + HEADER_H, ACCENT);
-		}
-		text(g, p.category.label, px + 8, py + 6, TEXT);
+		rr(g, px, py, PANEL_W, p.height(), 3, BG);
+		rr(g, px, py, PANEL_W, HEADER_H, 3, HEADER);
+		g.fill(px, py + 4, px + 2, py + HEADER_H - 4, ACCENT);
+		boldText(g, p.category.label, px + 9, py + 9, TEXT);
 
 		int enabled = 0;
 		List<Module> all = ModuleManager.INSTANCE.in(p.category);
@@ -445,8 +478,8 @@ public class ClickGuiScreen extends Screen {
 			}
 		}
 		String count = enabled + "/" + all.size();
-		text(g, count, px + PANEL_W - 22 - this.font.width(count), py + 6, TEXT_DIM);
-		text(g, p.open ? "-" : "+", px + PANEL_W - 12, py + 6, TEXT);
+		text(g, count, px + PANEL_W - 22 - this.font.width(count), py + 9, TEXT_DIM);
+		chevron(g, px + PANEL_W - 14, py + 11, p.open, TEXT_DIM);
 
 		// Header: press starts a possible drag (a click that does not move folds the column).
 		if (hov && in(mx, my, px, py, PANEL_W, HEADER_H)) {
@@ -489,31 +522,47 @@ public class ClickGuiScreen extends Screen {
 	private int drawModule(GuiGraphics g, Module m, int x, int y, int w, int mx, int my, boolean bodyHover) {
 		boolean open = expanded.contains(m);
 		boolean hover = bodyHover && in(mx, my, x, y, w, ROW_H);
-		rr(g, x, y, w, ROW_H, 3, hover ? ROW_HOVER : (m.isEnabled() ? ROW_ON : ROW));
-		if (m.isEnabled()) {
-			g.fill(x, y + 4, x + 2, y + ROW_H - 4, ACCENT);
+		if (hover) {
+			rr(g, x, y, w, ROW_H, 3, ROW_HOVER);
 		}
 
+		boolean on = m.isEnabled();
+		int pillX = x + w - 44;
 		String keyText = m.getKey() == Module.NO_KEY ? null : keyName(m.getKey());
 		int keyW = keyText == null ? 0 : this.font.width(keyText) + 6;
-		text(g, fit(m.name, w - 26 - keyW), x + 8, y + 5, m.isEnabled() ? TEXT : 0xFFB4B9C8);
+		text(g, fit(m.name, pillX - x - 10 - keyW), x + 7, y + 6, on ? TEXT : TEXT_DIM);
 		if (keyText != null) {
-			text(g, keyText, x + w - 14 - this.font.width(keyText), y + 5, TEXT_DIM);
+			text(g, keyText, pillX - 4 - this.font.width(keyText), y + 6, TEXT_DIM);
 		}
-		text(g, open ? "v" : ">", x + w - 11, y + 5, TEXT_DIM);
+		switchWidget(g, pillX, y + 4, on);
+		chevron(g, x + w - 13, y + 7, open, TEXT_DIM);
 
 		if (hover) {
+			boolean onChevron = mx >= x + w - 17;
 			if (leftClick) {
-				m.toggle();
-			} else if (rightClick) {
-				if (open) {
-					expanded.remove(m);
+				if (onChevron) {
+					toggleOpen(m, open);
 				} else {
-					expanded.add(m);
+					m.toggle();
 				}
+			} else if (rightClick) {
+				toggleOpen(m, open);
 			}
 		}
 		y += ROW_H;
+
+		int ph = pinnedHeight(m);
+		if (ph > 0) {
+			rr(g, x + 2, y, w - 4, ph + 4, 3, SET_BG);
+			g.fill(x + 2, y + 3, x + 4, y + ph + 1, on ? ACCENT : OFF);
+			y += 2;
+			for (Setting<?> s : m.settings) {
+				if (s.pinned) {
+					y = drawSetting(g, s, x + 6, y, w - 12, mx, my, bodyHover);
+				}
+			}
+			y += 2;
+		}
 
 		if (open) {
 			int sh = settingsHeight(m);
@@ -521,11 +570,21 @@ public class ClickGuiScreen extends Screen {
 			y += 2;
 			y = drawBindRow(g, m, x + 4, y, w - 8, mx, my, bodyHover);
 			for (Setting<?> s : m.settings) {
-				y = drawSetting(g, s, x + 4, y, w - 8, mx, my, bodyHover);
+				if (!s.pinned) {
+					y = drawSetting(g, s, x + 4, y, w - 8, mx, my, bodyHover);
+				}
 			}
 			y += 2;
 		}
 		return y + 2;
+	}
+
+	private static void toggleOpen(Module m, boolean open) {
+		if (open) {
+			expanded.remove(m);
+		} else {
+			expanded.add(m);
+		}
 	}
 
 	private int drawBindRow(GuiGraphics g, Module m, int x, int y, int w, int mx, int my, boolean bodyHover) {

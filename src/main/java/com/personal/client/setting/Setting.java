@@ -6,6 +6,8 @@ import com.google.gson.JsonElement;
 public abstract class Setting<T> {
 	public final String name;
 	protected T value;
+	/** Pinned settings are always shown under the module row in the menu, without opening the drop-down. */
+	public boolean pinned;
 
 	protected Setting(String name, T value) {
 		this.name = name;

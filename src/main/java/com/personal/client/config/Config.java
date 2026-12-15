@@ -66,7 +66,7 @@ public final class Config {
 				return;
 			}
 			if (root.has("menuKey")) {
-				mm.menuKey = root.get("menuKey").getAsInt();
+				int saved = root.get("menuKey").getAsInt(); if (saved != org.lwjgl.glfw.GLFW.GLFW_KEY_P) { mm.menuKey = saved; }
 			}
 			JsonObject mods = root.has("modules") ? root.getAsJsonObject("modules") : new JsonObject();
 			for (Module m : mm.modules) {

@@ -3,6 +3,7 @@ package com.personal.client.module.render;
 import com.personal.client.module.Category;
 import com.personal.client.module.Module;
 import com.personal.client.setting.BoolSetting;
+import com.personal.client.setting.ModeSetting;
 import com.personal.client.util.OreTypes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,6 +16,7 @@ import java.util.Map;
  * which asks {@link #isVisible(BlockState)}. Chunks are rebuilt when the module is toggled.
  */
 public class XRay extends Module {
+	private final ModeSetting variant = addPinned(new ModeSetting("Variant", "Both", OreTypes.VARIANTS));
 	private final Map<OreTypes, BoolSetting> ores = new EnumMap<>(OreTypes.class);
 	private final BoolSetting storage = add(new BoolSetting("Show Spawners / Chests", true));
 	private final BoolSetting liquids = add(new BoolSetting("Show Lava", true));
@@ -43,7 +45,7 @@ public class XRay extends Module {
 	public boolean isVisible(BlockState state) {
 		OreTypes t = OreTypes.of(state);
 		if (t != null) {
-			return ores.get(t).get();
+			return ores.get(t).get() && OreTypes.variantAllowed(variant.get(), state);
 		}
 		if (storage.get() && (state.is(Blocks.SPAWNER) || state.is(Blocks.CHEST) || state.is(Blocks.TRAPPED_CHEST)
 			|| state.is(Blocks.ENDER_CHEST) || state.is(Blocks.BARREL))) {

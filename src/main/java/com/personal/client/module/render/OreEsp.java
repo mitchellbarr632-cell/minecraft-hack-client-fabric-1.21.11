@@ -4,6 +4,7 @@ import com.personal.client.module.Category;
 import com.personal.client.module.Module;
 import com.personal.client.render.RenderUtil;
 import com.personal.client.setting.BoolSetting;
+import com.personal.client.setting.ModeSetting;
 import com.personal.client.setting.NumberSetting;
 import com.personal.client.util.BlockScanner;
 import com.personal.client.util.OreTypes;
@@ -20,6 +21,7 @@ public class OreEsp extends Module {
 	private final NumberSetting range = add(new NumberSetting("Range", 32, 8, 64, 1));
 	private final NumberSetting maxBlocks = add(new NumberSetting("Max Blocks", 800, 100, 3000, 100));
 	private final BoolSetting filled = add(new BoolSetting("Filled", false));
+	private final ModeSetting variant = addPinned(new ModeSetting("Variant", "Both", OreTypes.VARIANTS));
 	private final Map<OreTypes, BoolSetting> ores = new EnumMap<>(OreTypes.class);
 
 	private final List<BlockPos> found = new ArrayList<>();
@@ -46,7 +48,7 @@ public class OreEsp extends Module {
 		List<BlockPos> result = BlockScanner.scan(mc.level, mc.player.blockPosition(), range.intValue(),
 			maxBlocks.intValue(), state -> {
 				OreTypes t = OreTypes.of(state);
-				return t != null && ores.get(t).get();
+				return t != null && ores.get(t).get() && OreTypes.variantAllowed(variant.get(), state);
 			});
 		found.clear();
 		found.addAll(result);
