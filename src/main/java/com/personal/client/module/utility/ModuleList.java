@@ -12,7 +12,7 @@ import java.util.List;
 /** Top-right "SUSCLIENT" title with the list of active modules underneath, longest first. */
 public class ModuleList extends Module {
 	public ModuleList() {
-		super("Module List", "SUSCLIENT title and active modules, top right.", Category.QOL);
+		super("Module List", "SUSCLIENT title and active modules, top right.", Category.CLIENT);
 	}
 
 	@Override

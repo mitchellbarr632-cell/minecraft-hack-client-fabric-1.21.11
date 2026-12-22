@@ -1,27 +1,15 @@
 package com.personal.client.module;
 
 import com.personal.client.gui.ClickGuiScreen;
-import com.personal.client.module.render.BlockHighlight;
-import com.personal.client.module.render.ChunkBorders;
-import com.personal.client.module.render.EntityEsp;
-import com.personal.client.module.render.Freecam;
-import com.personal.client.module.render.Fullbright;
-import com.personal.client.module.render.LightOverlay;
-import com.personal.client.module.render.Nametags;
-import com.personal.client.module.render.OreEsp;
-import com.personal.client.module.render.StorageEsp;
-import com.personal.client.module.render.BlockFinder;
-import com.personal.client.module.render.SignFrameEsp;
-import com.personal.client.module.render.Trajectories;
-import com.personal.client.module.render.XRay;
 import com.personal.client.module.automation.*;
+import com.personal.client.module.client.*;
+import com.personal.client.module.combat.*;
+import com.personal.client.module.misc.*;
 import com.personal.client.module.qol.*;
-import com.personal.client.module.utility.CoordsHud;
-import com.personal.client.module.utility.ModuleList;
-import com.personal.client.module.utility.Waypoints;
-import com.personal.client.module.world.SusChunkDetector;
-import com.personal.client.module.world.SoundDetector;
-import com.personal.client.module.world.StaffDetector;
+import com.personal.client.module.render.*;
+import com.personal.client.module.utility.*;
+import com.personal.client.module.visuals.*;
+import com.personal.client.module.world.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import org.lwjgl.glfw.GLFW;
@@ -45,42 +33,72 @@ public final class ModuleManager {
 	}
 
 	public void init() {
-		// Render
-		modules.add(new StorageEsp());
-		modules.add(new SignFrameEsp());
-		modules.add(new BlockFinder());
-		modules.add(new Trajectories());
-		modules.add(new XRay());
-		modules.add(new Fullbright());
-		modules.add(new OreEsp());
-		modules.add(new Freecam());
-		modules.add(new EntityEsp());
-		modules.add(new Nametags());
-		modules.add(new BlockHighlight());
-		modules.add(new ChunkBorders());
-		modules.add(new LightOverlay());
-		// World
-		modules.add(new SusChunkDetector());
-		modules.add(new Waypoints());
-		modules.add(new SoundDetector());
-		modules.add(new StaffDetector());
-		// Automation
-		modules.add(new AutoEat());
+		// Combat
 		modules.add(new AutoTotem());
+		modules.add(new AutoCrystal());
+		modules.add(new AnchorMacro());
+		modules.add(new DoubleAnchor());
+		modules.add(new InvTotem());
+		modules.add(new HoverTotem());
+		modules.add(new MaceSwap());
+		modules.add(new Hitbox());
+		modules.add(new ElytraSwap());
+		modules.add(new ShieldBreaker());
+		modules.add(new Triggerbot());
+		modules.add(new MaceBomber());
 		modules.add(new AutoArmor());
-		modules.add(new AutoFish());
+		// Misc
+		modules.add(new Freecam());
+		modules.add(new Freelook());
+		modules.add(new AutoClicker());
+		modules.add(new FastPlace());
+		modules.add(new Nametags());
+		modules.add(new NameProtect());
+		modules.add(new WeatherNotifier());
+		modules.add(new CustomCrosshair());
+		modules.add(new StaffList());
+		modules.add(new StaffDetector());
+		modules.add(new SoundDetector());
+		modules.add(new CustomFov());
+		modules.add(new Zoom());
+		modules.add(new CoordsSnapper());
+		modules.add(new AutoWalk());
 		modules.add(new AutoMine());
 		modules.add(new AfkMine());
+		modules.add(new AutoFish());
+		modules.add(new AutoEat());
 		modules.add(new AutoBridge());
-		// Quality of life
 		modules.add(new AntiAfk());
-		modules.add(new FastPlace());
 		modules.add(new AutoRespawn());
-		modules.add(new ItemCounter());
 		modules.add(new InventorySorter());
 		modules.add(new MoveAll());
+		modules.add(new ItemCounter());
+		modules.add(new Waypoints());
+		// Render
+		modules.add(new StorageEsp());
+		modules.add(new BlockFinder());
+		modules.add(new AnyBlockEntityEsp());
+		modules.add(new HoleEsp());
+		modules.add(new Fullbright());
+		modules.add(new PlayerEsp());
+		modules.add(new MobEsp());
+		modules.add(new SpawnerNametags());
+		modules.add(new SusChunkDetector());
+		modules.add(new ChunkBorders());
+		modules.add(new OreEsp());
+		modules.add(new XRay());
+		modules.add(new LightOverlay());
+		modules.add(new SignFrameEsp());
+		modules.add(new Trajectories());
+		// Visuals
+		modules.add(new BlockHighlight());
+		modules.add(new HitParticles());
+		// Client
 		modules.add(new CoordsHud());
 		modules.add(new ModuleList());
+		modules.add(new SwingSpeed());
+		modules.add(new JumpCircles());
+		modules.add(new ConfigShare());
 	}
 
 	@SuppressWarnings("unchecked")

@@ -144,7 +144,7 @@ public class SusChunkDetector extends Module {
 	private long tick;
 
 	public SusChunkDetector() {
-		super("Sus Chunk Detector", "Flags chunks with unusual growth or player-made blocks.", Category.WORLD);
+		super("Sus Chunk Finder", "Flags chunks with unusual growth or player-made blocks.", Category.RENDER);
 	}
 
 	// ------------------------------------------------------------------ public API (commands, HUD)

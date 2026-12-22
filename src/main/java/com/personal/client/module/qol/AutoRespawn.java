@@ -7,7 +7,7 @@ import net.minecraft.client.gui.screens.DeathScreen;
 /** Clicks Respawn for you as soon as the death screen appears. */
 public class AutoRespawn extends Module {
 	public AutoRespawn() {
-		super("Auto Respawn", "Skips the death screen.", Category.QOL);
+		super("Auto Respawn", "Skips the death screen.", Category.MISC);
 	}
 
 	@Override

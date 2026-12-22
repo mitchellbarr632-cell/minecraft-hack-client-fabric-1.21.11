@@ -31,7 +31,7 @@ public class BlockFinder extends Module {
 	private int ticks;
 
 	public BlockFinder() {
-		super("Block Finder", "Highlights a block you search for with /find <name>.", Category.ESP);
+		super("Block ESP", "Highlights a block you search for with /find <name>.", Category.RENDER);
 	}
 
 	/** Returns how many block types matched. Turns the module on when something matched. */

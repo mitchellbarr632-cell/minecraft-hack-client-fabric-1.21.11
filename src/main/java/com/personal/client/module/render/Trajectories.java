@@ -21,7 +21,7 @@ public class Trajectories extends Module {
 	private final BoolSetting targets = add(new BoolSetting("Highlight Targets", true));
 
 	public Trajectories() {
-		super("Trajectories", "Shows the flight path of what you are holding.", Category.VISUAL);
+		super("Trajectories", "Shows the flight path of what you are holding.", Category.RENDER);
 	}
 
 	/** speed, gravity for the held item; null when it is not a throwable. */

@@ -13,7 +13,7 @@ public class AutoMine extends Module {
 	private final BoolSetting stopOnFull = add(new BoolSetting("Stop When Inventory Full", true));
 
 	public AutoMine() {
-		super("Auto Mine", "Holds left click to mine continuously.", Category.AUTOMATION);
+		super("Auto Mine", "Holds left click to mine continuously.", Category.MISC);
 	}
 
 	@Override

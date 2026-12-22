@@ -16,7 +16,7 @@ public class AntiAfk extends Module {
 	private boolean flip;
 
 	public AntiAfk() {
-		super("Anti AFK", "Small periodic action to avoid idle kicks.", Category.QOL);
+		super("Anti AFK", "Small periodic action to avoid idle kicks.", Category.MISC);
 	}
 
 	@Override

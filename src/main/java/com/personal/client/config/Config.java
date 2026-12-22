@@ -26,10 +26,37 @@ public final class Config {
 	private Config() {
 	}
 
-	public static void save() {
+	/** The whole config as text (for Config Share). */
+	public static String exportString() {
+		return GSON.toJson(buildRoot());
+	}
+
+	/** Applies config text copied from exportString(). Returns false if it is not valid. */
+	public static boolean importString(String text) {
+		try {
+			JsonObject root = GSON.fromJson(text, JsonObject.class);
+			if (root == null || !root.has("modules")) {
+				return false;
+			}
+			apply(root);
+			save();
+			return true;
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	private static JsonObject buildRoot() {
 		ModuleManager mm = ModuleManager.INSTANCE;
 		JsonObject root = new JsonObject();
 		root.addProperty("menuKey", mm.menuKey);
+		root.addProperty("themeMode", com.personal.client.gui.Theme.mode);
+		root.addProperty("themeCustom", com.personal.client.gui.Theme.custom);
+		root.addProperty("volume", com.personal.client.gui.Theme.volume);
+		root.addProperty("soundOpen", com.personal.client.gui.Theme.soundOpen);
+		root.addProperty("soundHover", com.personal.client.gui.Theme.soundHover);
+		root.addProperty("soundClick", com.personal.client.gui.Theme.soundClick);
+		root.addProperty("soundNotify", com.personal.client.gui.Theme.soundNotify);
 
 		JsonObject mods = new JsonObject();
 		for (Module m : mm.modules) {
@@ -47,7 +74,11 @@ public final class Config {
 
 		Waypoints wp = mm.get(Waypoints.class);
 		root.add("waypoints", wp.save());
+		return root;
+	}
 
+	public static void save() {
+		JsonObject root = buildRoot();
 		try (Writer w = Files.newBufferedWriter(FILE)) {
 			GSON.toJson(root, w);
 		} catch (IOException e) {
@@ -64,6 +95,36 @@ public final class Config {
 			JsonObject root = GSON.fromJson(r, JsonObject.class);
 			if (root == null) {
 				return;
+			}
+			apply(root);
+		} catch (Exception e) {
+			PersonalClient.LOGGER.error("Could not load config (using defaults)", e);
+		}
+	}
+
+	private static void apply(JsonObject root) {
+		ModuleManager mm = ModuleManager.INSTANCE;
+		{
+			if (root.has("themeMode")) {
+				com.personal.client.gui.Theme.mode = root.get("themeMode").getAsInt();
+			}
+			if (root.has("themeCustom")) {
+				com.personal.client.gui.Theme.custom = root.get("themeCustom").getAsInt() & 0xFFFFFF;
+			}
+			if (root.has("volume")) {
+				com.personal.client.gui.Theme.volume = root.get("volume").getAsDouble();
+			}
+			if (root.has("soundOpen")) {
+				com.personal.client.gui.Theme.soundOpen = root.get("soundOpen").getAsBoolean();
+			}
+			if (root.has("soundHover")) {
+				com.personal.client.gui.Theme.soundHover = root.get("soundHover").getAsBoolean();
+			}
+			if (root.has("soundClick")) {
+				com.personal.client.gui.Theme.soundClick = root.get("soundClick").getAsBoolean();
+			}
+			if (root.has("soundNotify")) {
+				com.personal.client.gui.Theme.soundNotify = root.get("soundNotify").getAsBoolean();
 			}
 			if (root.has("menuKey")) {
 				int saved = root.get("menuKey").getAsInt(); if (saved != org.lwjgl.glfw.GLFW.GLFW_KEY_P) { mm.menuKey = saved; }
@@ -94,8 +155,6 @@ public final class Config {
 				JsonArray arr = root.getAsJsonArray("waypoints");
 				mm.get(Waypoints.class).load(arr);
 			}
-		} catch (Exception e) {
-			PersonalClient.LOGGER.error("Could not load config (using defaults)", e);
 		}
 	}
 }

@@ -29,7 +29,7 @@ public class OreEsp extends Module {
 	private int ticks;
 
 	public OreEsp() {
-		super("Ore ESP", "Outlines ores through walls.", Category.ESP);
+		super("Ore ESP", "Outlines ores through walls.", Category.RENDER);
 		for (OreTypes t : OreTypes.values()) {
 			boolean def = t != OreTypes.COAL && t != OreTypes.COPPER;
 			ores.put(t, add(new BoolSetting(t.label, def)));

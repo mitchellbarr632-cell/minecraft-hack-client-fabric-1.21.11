@@ -11,7 +11,7 @@ public class FastPlace extends Module {
 	private boolean broken;
 
 	public FastPlace() {
-		super("Fast Place", "Place blocks faster while holding right click.", Category.QOL);
+		super("Fast Use", "No delay between placing blocks and using items while holding right click.", Category.MISC);
 	}
 
 	@Override

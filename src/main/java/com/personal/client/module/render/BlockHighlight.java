@@ -13,11 +13,11 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class BlockHighlight extends Module {
-	private final ColorSetting color = add(new ColorSetting("Color", 0x6C8CFF));
+	private final ColorSetting color = add(new ColorSetting("Color", 0xFF4FA3));
 	private final NumberSetting fill = add(new NumberSetting("Fill Opacity", 60, 0, 255, 5));
 
 	public BlockHighlight() {
-		super("Block Highlight", "Highlights the block you are looking at.", Category.ESP);
+		super("Custom Block Outline", "Outlines the block you are looking at in your own colour.", Category.VISUALS);
 	}
 
 	@Override

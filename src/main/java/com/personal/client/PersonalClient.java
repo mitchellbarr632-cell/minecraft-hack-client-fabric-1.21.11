@@ -58,6 +58,14 @@ public class PersonalClient implements ClientModInitializer {
 			}
 		);
 
+		// Custom Crosshair draws over the vanilla crosshair (and can hide it).
+		HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (graphics, tickCounter) -> {
+			boolean hideVanilla = com.personal.client.module.misc.CustomCrosshair.draw(graphics);
+			if (!hideVanilla) {
+				original.render(graphics, tickCounter);
+			}
+		});
+
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Config.save());
 		LOGGER.info("Sus Client loaded. Press B in game to open the menu.");
 	}

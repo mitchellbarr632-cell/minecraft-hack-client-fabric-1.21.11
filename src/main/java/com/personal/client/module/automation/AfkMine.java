@@ -26,7 +26,7 @@ public class AfkMine extends Module {
 	private boolean savedPause;
 
 	public AfkMine() {
-		super("AFK Mine", "Mines and walks forward on its own, with safety stops.", Category.AUTOMATION);
+		super("AFK Mine", "Mines and walks forward on its own, with safety stops.", Category.MISC);
 	}
 
 	@Override

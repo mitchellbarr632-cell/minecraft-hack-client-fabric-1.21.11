@@ -17,7 +17,7 @@ public class InventorySorter extends Module {
 	private int ticks;
 
 	public InventorySorter() {
-		super("Inventory Sorter", "Merges and sorts your inventory. Bind a key to it.", Category.QOL);
+		super("Inventory Sorter", "Merges and sorts your inventory. Bind a key to it.", Category.MISC);
 	}
 
 	@Override

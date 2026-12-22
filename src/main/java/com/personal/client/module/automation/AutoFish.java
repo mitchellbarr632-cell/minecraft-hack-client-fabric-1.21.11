@@ -19,7 +19,7 @@ public class AutoFish extends Module {
 	private double lastY = Double.NaN;
 
 	public AutoFish() {
-		super("Auto Fish", "Reels in and recasts automatically while holding a rod.", Category.AUTOMATION);
+		super("Auto Fish", "Reels in and recasts automatically while holding a rod.", Category.MISC);
 	}
 
 	@Override

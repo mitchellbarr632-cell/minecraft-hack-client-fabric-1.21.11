@@ -57,13 +57,35 @@ public class Freecam extends Module {
 	private float camPitch;
 
 	public Freecam() {
-		super("Freecam", "Fly a detached camera. Your body stays put and keeps facing the same way.", Category.VISUAL);
+		super("Freecam", "Fly a detached camera. Your body stays put and keeps facing the same way.", Category.MISC);
 		// Runs before the game reads input for the tick, so held keys are cleared in time.
 		ClientTickEvents.START_CLIENT_TICK.register(client -> {
 			if (active) {
 				releaseMovementKeys();
 			}
 		});
+	}
+
+	private long speedMsgUntil;
+
+	/** Mouse wheel while Freecam is on: faster / slower. Called by MouseHandlerMixin. */
+	public void adjustSpeed(double notches) {
+		double step = Math.max(0.2, speed.get() * 0.12);
+		speed.set(speed.get() + notches * step);
+		speedMsgUntil = System.currentTimeMillis() + 1500;
+	}
+
+	@Override
+	public void onRenderHud(net.minecraft.client.gui.GuiGraphics g, float partialTick) {
+		if (System.currentTimeMillis() > speedMsgUntil) {
+			return;
+		}
+		String s = String.format("Freecam speed  %.1f", speed.get());
+		int w = mc.font.width(s);
+		int x = g.guiWidth() / 2 - w / 2;
+		int y = g.guiHeight() - 56;
+		g.fill(x - 5, y - 3, x + w + 5, y + 11, 0xAA000000);
+		g.drawString(mc.font, s, x, y, 0xFFE8EAF0, false);
 	}
 
 	/** True while Freecam is on. Read by GameRendererMixin. */
@@ -78,7 +100,7 @@ public class Freecam extends Module {
 
 	@Override
 	public void onEnable() {
-		if (mc.player == null || mc.level == null) {
+		if (mc.player == null || mc.level == null || com.personal.client.module.misc.Freelook.isActive()) {
 			setEnabled(false);
 			return;
 		}

@@ -19,7 +19,7 @@ public class ItemCounter extends Module {
 	};
 
 	public ItemCounter() {
-		super("Item Counter", "Shows how many of your key items you carry.", Category.QOL);
+		super("Item Counter", "Shows how many of your key items you carry.", Category.MISC);
 	}
 
 	private final List<String> lines = new ArrayList<>();

@@ -6,7 +6,11 @@
 		"BlockRenderMixin",
 		"GameRendererMixin",
 		"MinecraftAccessor",
-		"ClientPacketListenerMixin"
+		"ClientPacketListenerMixin",
+		"MouseHandlerMixin",
+		"AbstractContainerScreenAccessor",
+		"EntityMixin",
+		"LivingEntityMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

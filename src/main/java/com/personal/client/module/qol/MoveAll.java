@@ -27,7 +27,7 @@ public class MoveAll extends Module {
 	private boolean cWas;
 
 	public MoveAll() {
-		super("Move All", "In containers: X takes all, C puts all.", Category.QOL);
+		super("Move All", "In containers: X takes all, C puts all.", Category.MISC);
 	}
 
 	@Override

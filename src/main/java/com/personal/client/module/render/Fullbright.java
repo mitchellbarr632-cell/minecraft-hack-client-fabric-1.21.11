@@ -13,7 +13,7 @@ public class Fullbright extends Module {
 	private boolean applied;
 
 	public Fullbright() {
-		super("Fullbright", "Everything is lit, even in caves and at night.", Category.VISUAL);
+		super("Fullbright", "Everything is lit, even in caves and at night.", Category.RENDER);
 	}
 
 	@Override

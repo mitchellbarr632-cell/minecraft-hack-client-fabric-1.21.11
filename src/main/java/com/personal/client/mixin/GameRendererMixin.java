@@ -23,7 +23,7 @@ public class GameRendererMixin {
 	@Inject(method = "pick(F)V", at = @At("HEAD"))
 	private void personalclient$targetFromBody(float partialTick, CallbackInfo ci) {
 		Minecraft mc = Minecraft.getInstance();
-		if (Freecam.isActive() && mc.player != null && personalclient$savedCamera == null
+		if ((Freecam.isActive() || com.personal.client.module.misc.Freelook.isActive()) && mc.player != null && personalclient$savedCamera == null
 			&& mc.getCameraEntity() != null && mc.getCameraEntity() != mc.player) {
 			personalclient$savedCamera = mc.getCameraEntity();
 			mc.setCameraEntity(mc.player);

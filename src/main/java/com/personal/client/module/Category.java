@@ -1,12 +1,12 @@
 package com.personal.client.module;
 
-/** Each category becomes one column in the menu. Order here is the left-to-right order. */
+/** Each category becomes one panel in the menu. Order here is the left-to-right order. */
 public enum Category {
-	ESP("ESP"),
-	VISUAL("Visual"),
-	WORLD("World"),
-	AUTOMATION("Automation"),
-	QOL("Quality of Life");
+	COMBAT("Combat"),
+	MISC("Misc"),
+	RENDER("Render"),
+	VISUALS("Visuals"),
+	CLIENT("Client");
 
 	public final String label;
 

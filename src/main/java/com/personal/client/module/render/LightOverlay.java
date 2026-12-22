@@ -29,7 +29,7 @@ public class LightOverlay extends Module {
 	private int ticks;
 
 	public LightOverlay() {
-		super("Light Overlay", "Shows where mobs can spawn.", Category.WORLD);
+		super("Light Overlay", "Shows where mobs can spawn.", Category.RENDER);
 	}
 
 	@Override

@@ -21,7 +21,7 @@ public class AutoBridge extends Module {
 	private final BoolSetting swing = add(new BoolSetting("Swing Arm", true));
 
 	public AutoBridge() {
-		super("Auto Bridge", "Places blocks under you as you walk over gaps.", Category.AUTOMATION);
+		super("Auto Bridge", "Places blocks under you as you walk over gaps.", Category.MISC);
 	}
 
 	private static boolean usable(ItemStack s) {

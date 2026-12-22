@@ -19,7 +19,7 @@ public class AutoEat extends Module {
 	private int ticks;
 
 	public AutoEat() {
-		super("Auto Eat", "Eats from the hotbar when hungry.", Category.AUTOMATION);
+		super("Auto Eat", "Eats from the hotbar when hungry.", Category.MISC);
 	}
 
 	private boolean isGoodFood(ItemStack s) {

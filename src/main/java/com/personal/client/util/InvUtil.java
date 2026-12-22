@@ -26,6 +26,7 @@ public final class InvUtil {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null) {
 			mc.player.displayClientMessage(Component.literal("[Sus Client] " + text), false);
+			com.personal.client.gui.Sounds.notify_();
 		}
 	}
 }

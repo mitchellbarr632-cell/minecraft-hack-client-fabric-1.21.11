@@ -38,7 +38,7 @@ public class SoundDetector extends Module {
 	private static volatile boolean on;
 
 	public SoundDetector() {
-		super("Sound Detector", "Shows where nearby sounds came from (mining, chests, doors...).", Category.WORLD);
+		super("Sound Detector", "Shows where nearby sounds came from (mining, chests, doors...).", Category.MISC);
 	}
 
 	@Override

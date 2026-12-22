@@ -16,7 +16,7 @@ public class Nametags extends Module {
 	private final BoolSetting distance = add(new BoolSetting("Show Distance", true));
 
 	public Nametags() {
-		super("Nametags", "Readable name, health and distance labels.", Category.ESP);
+		super("Nametags", "Readable name, health and distance labels.", Category.MISC);
 	}
 
 	@Override

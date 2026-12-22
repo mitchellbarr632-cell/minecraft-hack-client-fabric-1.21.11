@@ -38,7 +38,7 @@ public class StaffDetector extends Module {
 	private String alertLine = "";
 
 	public StaffDetector() {
-		super("Staff Detector", "Warns when a spectator is nearby.", Category.WORLD);
+		super("Staff Detector", "Warns when a spectator is nearby.", Category.MISC);
 	}
 
 	@Override
