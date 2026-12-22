@@ -12,7 +12,7 @@ public final class Sounds {
 	private static void play(float pitch) {
 		try {
 			Minecraft.getInstance().getSoundManager()
-				.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch, (float) Theme.volume));
+				.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), pitch, (float) Theme.volume));
 		} catch (Throwable ignored) {
 			// sounds are never worth a crash
 		}
