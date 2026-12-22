@@ -157,23 +157,84 @@ public class ClickGuiScreen extends Screen {
 		return down && !was;
 	}
 
+	/** Menu text is drawn a bit smaller than vanilla so names fit their rows. */
+	private static final float S = 0.8f;
+	private static final long PAUSE_MS = 1000;
+	private static final double SCROLL_PX_PER_SEC = 28.0;
+	private int marqueeKey;
+	private long marqueeStart;
+
+	private int tw(String s) {
+		return (int) Math.ceil(this.font.width(s) * S);
+	}
+
+	private void drawScaled(GuiGraphics g, Component c, int x, int y, int color) {
+		g.pose().pushMatrix();
+		g.pose().translate(x, y + 1);
+		g.pose().scale(S, S);
+		g.drawString(this.font, c, 0, 0, color, false);
+		g.pose().popMatrix();
+	}
+
 	private void text(GuiGraphics g, String s, int x, int y, int color) {
-		g.drawString(this.font, s, x, y, color, false);
+		drawScaled(g, Component.literal(s), x, y, color);
 	}
 
 	private void bold(GuiGraphics g, String s, int x, int y, int color) {
-		g.drawString(this.font, Component.literal(s).withStyle(ChatFormatting.BOLD), x, y, color, false);
+		drawScaled(g, Component.literal(s).withStyle(ChatFormatting.BOLD), x, y, color);
 	}
 
 	private String fit(String s, int maxWidth) {
-		if (this.font.width(s) <= maxWidth) {
+		if (tw(s) <= maxWidth) {
 			return s;
 		}
 		String out = s;
-		while (out.length() > 1 && this.font.width(out + "..") > maxWidth) {
+		while (out.length() > 1 && tw(out + "..") > maxWidth) {
 			out = out.substring(0, out.length() - 1);
 		}
 		return out + "..";
+	}
+
+	/**
+	 * Text that never leaves its box. Too long and not hovered: shortened with "..".
+	 * Too long and hovered: the full text slides to the end and back, pausing 1s at each side.
+	 */
+	private void label(GuiGraphics g, String s, int x, int y, int maxW, int color, boolean hover, boolean right) {
+		if (maxW < 4) {
+			return;
+		}
+		int w = tw(s);
+		if (w <= maxW) {
+			text(g, s, right ? x + maxW - w : x, y, color);
+			return;
+		}
+		if (!hover) {
+			text(g, fit(s, maxW), x, y, color);
+			return;
+		}
+		int key = s.hashCode() * 31 + x;
+		long now = System.currentTimeMillis();
+		if (key != marqueeKey) {
+			marqueeKey = key;
+			marqueeStart = now;
+		}
+		double overflow = w - maxW + 2;
+		double travel = Math.max(400.0, overflow / SCROLL_PX_PER_SEC * 1000.0);
+		double period = 2 * (PAUSE_MS + travel);
+		double t = (now - marqueeStart) % (long) period;
+		double off;
+		if (t < PAUSE_MS) {
+			off = 0;
+		} else if (t < PAUSE_MS + travel) {
+			off = overflow * (t - PAUSE_MS) / travel;
+		} else if (t < 2 * PAUSE_MS + travel) {
+			off = overflow;
+		} else {
+			off = overflow * (1.0 - (t - 2 * PAUSE_MS - travel) / travel);
+		}
+		g.enableScissor(x, y - 1, x + maxW, y + 11);
+		text(g, s, (int) Math.round(x - off), y, color);
+		g.disableScissor();
 	}
 
 	private static void outline(GuiGraphics g, int x, int y, int w, int h, int color) {
@@ -319,7 +380,7 @@ public class ClickGuiScreen extends Screen {
 		}
 
 		if (tooltip != null) {
-			int w = this.font.width(tooltip);
+			int w = tw(tooltip);
 			int x = (int) clamp(lastMx + 10, 4, this.width - w - 12);
 			int y = (int) clamp(lastMy + 12, 4, this.height - 16);
 			g.fill(x - 4, y - 3, x + w + 4, y + 11, 0xF0000000);
@@ -359,7 +420,7 @@ public class ClickGuiScreen extends Screen {
 			shown = search.toUpperCase(Locale.ROOT) + (searchFocused && blink ? "_" : "");
 			col = TEXT;
 		}
-		text(g, fit(shown, w - 16), x + 8, y + 5, col);
+		label(g, shown, x + 8, y + 5, w - 16, col, false, false);
 	}
 
 	private List<Module> modulesFor(Category c) {
@@ -450,10 +511,10 @@ public class ClickGuiScreen extends Screen {
 			g.fill(x, y, x + w, y + ROW_H, 0x22FFFFFF);
 		}
 		String key = m.getKey() == Module.NO_KEY ? "" : keyName(m.getKey());
-		int keyW = key.isEmpty() ? 0 : this.font.width(key) + 6;
-		text(g, fit(m.name.toUpperCase(Locale.ROOT), w - 26 - keyW), x + 7, y + 4, on ? TEXT : DIM);
+		int keyW = key.isEmpty() ? 0 : tw(key) + 6;
+		label(g, m.name.toUpperCase(Locale.ROOT), x + 7, y + 4, w - 26 - keyW - 7, on ? TEXT : DIM, hover, false);
 		if (!key.isEmpty()) {
-			text(g, key, x + w - 18 - this.font.width(key), y + 4, DIM);
+			text(g, key, x + w - 18 - tw(key), y + 4, DIM);
 		}
 		chevron(g, x + w - 12, y + 4, open, on ? accent : DIM);
 
@@ -525,10 +586,11 @@ public class ClickGuiScreen extends Screen {
 
 	private int drawBindRow(GuiGraphics g, Module m, int x, int y, int w, boolean hoverPanel) {
 		boolean hover = hoverPanel && in(lastMx, lastMy, x, y, w, ROW_H);
-		String label = binding == m ? "press a key.." : (m.getKey() == Module.NO_KEY ? "none" : keyName(m.getKey()));
-		text(g, "KEYBIND", x, y + 4, DIM);
-		String v = "[" + label + "]";
-		text(g, v, x + w - this.font.width(v), y + 4, binding == m ? Theme.argb() : (hover ? TEXT : DIM));
+		String label = binding == m ? "press key" : (m.getKey() == Module.NO_KEY ? "none" : keyName(m.getKey()));
+		String v = "[" + label.toUpperCase(Locale.ROOT) + "]";
+		int vw = Math.min(tw(v), (int) (w * 0.6));
+		label(g, "KEYBIND", x, y + 4, w - vw - 8, DIM, hover, false);
+		label(g, v, x + w - vw, y + 4, vw, binding == m ? Theme.argb() : (hover ? TEXT : DIM), hover, true);
 		if (hover) {
 			if (leftClick) {
 				binding = m;
@@ -555,7 +617,7 @@ public class ClickGuiScreen extends Screen {
 		String label = s.name.toUpperCase(Locale.ROOT);
 
 		if (s instanceof BoolSetting b) {
-			text(g, fit(label, w - 16), x, y + 3, b.get() ? TEXT : DIM);
+			label(g, label, x, y + 3, w - 14, b.get() ? TEXT : DIM, hover, false);
 			checkbox(g, x + w - 9, y + 2, b.get(), accent);
 			if (hover && leftClick) {
 				b.toggle();
@@ -563,9 +625,9 @@ public class ClickGuiScreen extends Screen {
 			}
 		} else if (s instanceof ModeSetting ms) {
 			String shown = "< " + ms.get().toUpperCase(Locale.ROOT) + " >";
-			int vw = this.font.width(shown);
-			text(g, fit(label, w - vw - 6), x, y + 3, DIM);
-			text(g, shown, x + w - vw, y + 3, hover ? accent : TEXT);
+			int vw = Math.min(tw(shown), (int) (w * 0.62));
+			label(g, label, x, y + 3, w - vw - 6, DIM, hover, false);
+			label(g, shown, x + w - vw, y + 3, vw, hover ? accent : TEXT, hover, true);
 			if (hover && leftClick) {
 				if (lastMx < x + w - vw / 2) {
 					ms.prev();
@@ -576,15 +638,15 @@ public class ClickGuiScreen extends Screen {
 			}
 		} else if (s instanceof NumberSetting n) {
 			String val = n.step >= 1 ? String.valueOf(n.intValue()) : String.format(Locale.ROOT, "%.2f", n.get());
-			text(g, fit(label, w - this.font.width(val) - 6), x, y + 2, DIM);
-			text(g, val, x + w - this.font.width(val), y + 2, TEXT);
+			label(g, label, x, y + 2, w - tw(val) - 6, DIM, hover, false);
+			text(g, val, x + w - tw(val), y + 2, TEXT);
 			double frac = (n.get() - n.min) / (n.max - n.min);
 			slider(g, x, y + 15, w, frac, accent);
 			if (hover && leftClick && lastMy >= y + 9) {
 				startDrag(n, 0, x, w);
 			}
 		} else if (s instanceof ColorSetting c) {
-			text(g, fit(label, w - 22), x, y + 2, DIM);
+			label(g, label, x, y + 2, w - 22, DIM, hover, false);
 			g.fill(x + w - 14, y + 2, x + w, y + 10, 0xFF000000 | c.get());
 			outline(g, x + w - 14, y + 2, 14, 8, LINE);
 			float[] hsb = c.hsb();
@@ -701,8 +763,8 @@ public class ClickGuiScreen extends Screen {
 		// master volume
 		int vw = w - 16;
 		String pct = Math.round(Theme.volume * 100) + "%";
-		text(g, "MASTER VOLUME", x + 8, y + 2, TEXT);
-		text(g, pct, x + w - 8 - this.font.width(pct), y + 2, accent);
+		label(g, "MASTER VOLUME", x + 8, y + 2, w - 24 - tw(pct), TEXT, hoverPanel && in(lastMx, lastMy, x, y, w, 12), false);
+		text(g, pct, x + w - 8 - tw(pct), y + 2, accent);
 		slider(g, x + 8, y + 17, vw, Theme.volume, accent);
 		if (hoverPanel && leftClick && in(lastMx, lastMy, x + 8, y + 10, vw, 14)) {
 			startDrag(VOLUME, 0, x + 8, vw);
@@ -725,7 +787,7 @@ public class ClickGuiScreen extends Screen {
 			g.fill(x, y, x + w, y + ROW_H, 0x22FFFFFF);
 		}
 		g.fill(x + 8, y + 4, x + 15, y + 11, dot);
-		text(g, name, x + 22, y + 4, selected ? TEXT : DIM);
+		label(g, name, x + 22, y + 4, w - 28, selected ? TEXT : DIM, hover, false);
 		if (hover && leftClick && dragPanel == null) {
 			Theme.mode = mode;
 			Sounds.click(true);
@@ -741,7 +803,7 @@ public class ClickGuiScreen extends Screen {
 			default -> Theme.soundNotify;
 		};
 		boolean hover = hoverPanel && in(lastMx, lastMy, x, y, w, ROW_H);
-		text(g, name, x + 8, y + 4, on ? TEXT : DIM);
+		label(g, name, x + 8, y + 4, w - 34, on ? TEXT : DIM, hover, false);
 		checkbox(g, x + w - 17, y + 3, on, accent);
 		if (hover && leftClick && dragPanel == null) {
 			boolean v = !on;
