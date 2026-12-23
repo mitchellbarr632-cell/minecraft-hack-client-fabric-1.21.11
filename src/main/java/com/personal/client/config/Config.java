@@ -57,6 +57,7 @@ public final class Config {
 		root.addProperty("soundHover", com.personal.client.gui.Theme.soundHover);
 		root.addProperty("soundClick", com.personal.client.gui.Theme.soundClick);
 		root.addProperty("soundNotify", com.personal.client.gui.Theme.soundNotify);
+		root.addProperty("customName", com.personal.client.module.donut.NameChanger.customName);
 
 		JsonObject mods = new JsonObject();
 		for (Module m : mm.modules) {
@@ -122,6 +123,9 @@ public final class Config {
 			}
 			if (root.has("soundClick")) {
 				com.personal.client.gui.Theme.soundClick = root.get("soundClick").getAsBoolean();
+			}
+			if (root.has("customName")) {
+				com.personal.client.module.donut.NameChanger.customName = root.get("customName").getAsString();
 			}
 			if (root.has("soundNotify")) {
 				com.personal.client.gui.Theme.soundNotify = root.get("soundNotify").getAsBoolean();

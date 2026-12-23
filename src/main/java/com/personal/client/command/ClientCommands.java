@@ -35,6 +35,18 @@ public final class ClientCommands {
 					return 1;
 				})));
 
+			dispatcher.register(ClientCommandManager.literal("myname")
+				.executes(ctx -> {
+					say("Your display name is '" + com.personal.client.module.donut.NameChanger.customName + "'. Use /myname <text> to change it ('&' colour codes work).");
+					return 1;
+				})
+				.then(ClientCommandManager.argument("name", StringArgumentType.greedyString()).executes(ctx -> {
+					com.personal.client.module.donut.NameChanger.customName = StringArgumentType.getString(ctx, "name");
+					com.personal.client.config.Config.save();
+					say("Display name set to '" + com.personal.client.module.donut.NameChanger.customName + "'.");
+					return 1;
+				})));
+
 			dispatcher.register(ClientCommandManager.literal("find")
 				.then(ClientCommandManager.literal("off").executes(ctx -> {
 					ModuleManager.INSTANCE.get(com.personal.client.module.render.BlockFinder.class).setEnabled(false);

@@ -9,6 +9,7 @@ import com.personal.client.module.qol.*;
 import com.personal.client.module.render.*;
 import com.personal.client.module.utility.*;
 import com.personal.client.module.visuals.*;
+import com.personal.client.module.donut.*;
 import com.personal.client.module.world.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -54,6 +55,8 @@ public final class ModuleManager {
 		modules.add(new FastPlace());
 		modules.add(new Nametags());
 		modules.add(new NameProtect());
+		modules.add(new NameChanger());
+		modules.add(new PayAlert());
 		modules.add(new WeatherNotifier());
 		modules.add(new CustomCrosshair());
 		modules.add(new StaffList());
@@ -93,6 +96,7 @@ public final class ModuleManager {
 		// Visuals
 		modules.add(new BlockHighlight());
 		modules.add(new HitParticles());
+		modules.add(new OreCamouflage());
 		// Client
 		modules.add(new CoordsHud());
 		modules.add(new ModuleList());

@@ -10,7 +10,10 @@
 		"MouseHandlerMixin",
 		"AbstractContainerScreenAccessor",
 		"EntityMixin",
-		"LivingEntityMixin"
+		"LivingEntityMixin",
+		"BlockModelShaperMixin",
+		"SectionCompilerMixin",
+		"PlayerTeamMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0
