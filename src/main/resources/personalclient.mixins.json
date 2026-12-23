@@ -15,7 +15,8 @@
 		"SectionCompilerMixin",
 		"PlayerTeamMixin",
 		"PlayerTabOverlayMixin",
-		"PlayerScoreEntryMixin"
+		"PlayerScoreEntryMixin",
+		"ObjectiveMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0
