@@ -13,7 +13,9 @@
 		"LivingEntityMixin",
 		"BlockModelShaperMixin",
 		"SectionCompilerMixin",
-		"PlayerTeamMixin"
+		"PlayerTeamMixin",
+		"PlayerTabOverlayMixin",
+		"PlayerScoreEntryMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0
