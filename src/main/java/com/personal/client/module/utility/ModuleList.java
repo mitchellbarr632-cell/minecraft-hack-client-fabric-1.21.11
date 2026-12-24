@@ -52,7 +52,10 @@ public class ModuleList extends Module {
 		int titleH = ROW_H + 2;
 
 		String title = "SUSCLIENT";
-		draw(g, Component.literal(title).withStyle(ChatFormatting.BOLD), right - width(title), top, accent);
+		Component boldTitle = Component.literal(title).withStyle(ChatFormatting.BOLD);
+		int titleW = (int) Math.ceil(mc.font.width(boldTitle) * S);
+		// bold text is wider; line its right edge up with the module names
+		draw(g, boldTitle, right - titleW, top, accent);
 
 		int y = top + titleH;
 		for (String[] r : rows) {

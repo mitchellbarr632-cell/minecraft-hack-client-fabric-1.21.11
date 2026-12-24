@@ -34,7 +34,7 @@ public class MoveAll extends Module {
 	private boolean dropping;
 
 	public MoveAll() {
-		super("Move All", "Hover an item: X takes all of that item, C puts all in, Z drops all of it.", Category.MISC);
+		super("Move All", "Hover an item: X takes all of that item, C puts all in, Z drops all of it (from the chest if you hover one in it).", Category.MISC);
 	}
 
 	@Override
@@ -66,10 +66,14 @@ public class MoveAll extends Module {
 			queue.clear();
 			dropping = true;
 			ItemStack target = hoveredStack(screen);
+			Slot hovered = ((AbstractContainerScreenAccessor) screen).personalclient$getHoveredSlot();
+			// hovering something inside the chest drops that item from the chest; otherwise from your inventory
+			boolean fromChest = hovered != null && hovered.container != mc.player.getInventory();
 			for (Slot slot : menu.slots) {
-				// main inventory + hotbar only (not armor or offhand), and only the hovered kind of item
-				if (!target.isEmpty() && slot.hasItem() && ItemStack.isSameItem(slot.getItem(), target)
-					&& slot.container == mc.player.getInventory() && slot.getContainerSlot() < 36) {
+				boolean mine = slot.container == mc.player.getInventory();
+				// your own: main inventory + hotbar only (not armor or offhand)
+				boolean eligible = fromChest ? !mine : (mine && slot.getContainerSlot() < 36);
+				if (!target.isEmpty() && slot.hasItem() && ItemStack.isSameItem(slot.getItem(), target) && eligible) {
 					queue.add(slot.index);
 				}
 			}
