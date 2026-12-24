@@ -48,21 +48,24 @@ public class ModuleList extends Module {
 
 		int accent = Theme.argb();
 		int right = g.guiWidth() - 6;
-		int y = 5;
+		int top = 5;
+		int titleH = ROW_H + 2;
+		int bottom = top + titleH + rows.size() * ROW_H - (rows.isEmpty() ? 2 : 0);
+
+		// one continuous accent line down the right edge, same colour for the whole list
+		g.fill(right, top - 1, right + 1, bottom, accent);
 
 		String title = "SUSCLIENT";
-		draw(g, Component.literal(title).withStyle(ChatFormatting.BOLD), right - 4 - width(title), y, accent);
-		g.fill(right, y - 1, right + 1, y + 9, accent);
-		y += ROW_H + 2;
+		draw(g, Component.literal(title).withStyle(ChatFormatting.BOLD), right - 5 - width(title), top, accent);
 
+		int y = top + titleH;
 		for (String[] r : rows) {
 			String full = r[1].isEmpty() ? r[0] : r[0] + " " + r[1];
-			int tx = right - 4 - width(full);
+			int tx = right - 5 - width(full);
 			draw(g, Component.literal(r[0]), tx, y, 0xFFEDEDF2);
 			if (!r[1].isEmpty()) {
 				draw(g, Component.literal(r[1]), tx + width(r[0] + " "), y, 0xFF86868F);
 			}
-			g.fill(right, y - 1, right + 1, y + 9, Theme.withAlpha(150));
 			y += ROW_H;
 		}
 	}
