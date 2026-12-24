@@ -44,7 +44,8 @@ public class ClickGuiScreen extends Screen {
 	private static final int DIM = 0xFF86868F;
 
 	private static final class Panel {
-		final Category category; // null = themes panel
+		final Category category; // null = themes or favourites panel
+		final boolean favs;
 		final String title;
 		int x;
 		int y;
@@ -54,8 +55,13 @@ public class ClickGuiScreen extends Screen {
 		int bodyH;
 
 		Panel(Category c, String title) {
+			this(c, title, false);
+		}
+
+		Panel(Category c, String title, boolean favs) {
 			this.category = c;
 			this.title = title;
+			this.favs = favs;
 		}
 	}
 
@@ -63,7 +69,7 @@ public class ClickGuiScreen extends Screen {
 	private static final Set<Module> EXPANDED = new HashSet<>();
 	private static int laidOutWidth = -1;
 
-	private int pw = 134;
+	private int pw = 108;
 	private int lastMx;
 	private int lastMy;
 	private boolean leftHeld;
@@ -104,6 +110,7 @@ public class ClickGuiScreen extends Screen {
 				PANELS.add(new Panel(c, c.label));
 			}
 			PANELS.add(new Panel(null, "Themes"));
+			PANELS.add(new Panel(null, "Favourites", true));
 		}
 		Sounds.open();
 	}
@@ -127,6 +134,10 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		if (Theme.layout != 0) {
+			wScroll -= scrollY * 22;
+			return true;
+		}
 		Panel p = panelAt((int) mouseX, (int) mouseY);
 		if (p != null) {
 			p.scroll -= scrollY * 22;
@@ -251,6 +262,26 @@ public class ClickGuiScreen extends Screen {
 		}
 	}
 
+	private static final String[] STAR = {
+		"...#...",
+		"..###..",
+		"#######",
+		".#####.",
+		"..###..",
+		".##.##.",
+		".#...#.",
+	};
+
+	private static void star(GuiGraphics g, int x, int y, int color) {
+		for (int r = 0; r < STAR.length; r++) {
+			for (int c = 0; c < STAR[r].length(); c++) {
+				if (STAR[r].charAt(c) == '#') {
+					g.fill(x + c, y + r, x + c + 1, y + r + 1, color);
+				}
+			}
+		}
+	}
+
 	/** Small arrow: open = pointing down, closed = pointing right. */
 	private static void chevron(GuiGraphics g, int x, int y, boolean open, int color) {
 		if (open) {
@@ -343,7 +374,7 @@ public class ClickGuiScreen extends Screen {
 		tooltip = null;
 
 		int n = PANELS.size();
-		pw = (int) clamp((this.width - 16 - GAP * (n - 1)) / (double) n, 96, 134);
+		pw = (int) clamp((this.width - 16 - GAP * (n - 1)) / (double) n, 90, 108);
 		if (laidOutWidth != this.width) {
 			layoutPanels();
 			laidOutWidth = this.width;
@@ -374,9 +405,13 @@ public class ClickGuiScreen extends Screen {
 
 		drawSearch(g, accent);
 
-		topPanel = dragPanel != null ? dragPanel : panelAt(mouseX, mouseY);
-		for (Panel p : new ArrayList<>(PANELS)) {
-			drawPanel(g, p, accent);
+		if (Theme.layout == 0) {
+			topPanel = dragPanel != null ? dragPanel : panelAt(mouseX, mouseY);
+			for (Panel p : new ArrayList<>(PANELS)) {
+				drawPanel(g, p, accent);
+			}
+		} else {
+			drawWindow(g, accent);
 		}
 
 		if (tooltip != null) {
@@ -438,8 +473,150 @@ public class ClickGuiScreen extends Screen {
 		return out;
 	}
 
+	private List<Module> favModules() {
+		String q = search.toLowerCase(Locale.ROOT).trim();
+		List<Module> out = new ArrayList<>();
+		for (Module m : ModuleManager.INSTANCE.modules) {
+			if (Theme.favourites.contains(m.name) && (q.isEmpty() || m.name.toLowerCase(Locale.ROOT).contains(q))) {
+				out.add(m);
+			}
+		}
+		return out;
+	}
+
+	private List<Module> allMatching() {
+		String q = search.toLowerCase(Locale.ROOT).trim();
+		List<Module> out = new ArrayList<>();
+		for (Module m : ModuleManager.INSTANCE.modules) {
+			if (m.name.toLowerCase(Locale.ROOT).contains(q)) {
+				out.add(m);
+			}
+		}
+		return out;
+	}
+
+	// ------------------------------------------------------------------ tabs / spotlight layouts
+
+	private static final String[] TABS = {"Favourites", "Combat", "Misc", "Render", "Visuals", "Client", "Themes"};
+	private static int tab = 1;
+	private double wScroll;
+	private double wContentH;
+
+	private void selectTab(int i) {
+		if (tab != i) {
+			tab = i;
+			wScroll = 0;
+		}
+	}
+
+	private void drawWindow(GuiGraphics g, int accent) {
+		boolean spot = Theme.layout == 2;
+		int w = Math.min(spot ? 340 : 560, this.width - 24);
+		int h = Math.min(this.height - 50, spot ? 380 : 330);
+		int x = (this.width - w) / 2;
+		int y = 34;
+		g.fill(x, y, x + w, y + h, BG);
+		outline(g, x, y, w, h, Theme.withAlpha(90));
+
+		int cx;
+		int cy;
+		int cw;
+		int ch;
+		if (!spot) {
+			int side = 104;
+			g.fill(x + 1, y + 1, x + side, y + h - 1, HEAD_BG);
+			g.fill(x + side, y + 1, x + side + 1, y + h - 1, Theme.withAlpha(150));
+			for (int i = 0; i < TABS.length; i++) {
+				int ty = y + 6 + i * (ROW_H + 3);
+				boolean sel = tab == i;
+				boolean hov = in(lastMx, lastMy, x + 4, ty, side - 8, ROW_H);
+				if (sel) {
+					g.fill(x + 4, ty, x + side - 4, ty + ROW_H, Theme.withAlpha(48));
+					g.fill(x + 4, ty, x + 6, ty + ROW_H, accent);
+				} else if (hov) {
+					g.fill(x + 4, ty, x + side - 4, ty + ROW_H, 0x22FFFFFF);
+				}
+				label(g, TABS[i].toUpperCase(Locale.ROOT), x + 11, ty + 4, side - 22, sel ? TEXT : DIM, hov, false);
+				if (hov && leftClick) {
+					selectTab(i);
+					Sounds.click(true);
+				}
+			}
+			cx = x + side + 7;
+			cy = y + 6;
+			cw = w - side - 13;
+			ch = h - 12;
+		} else {
+			g.fill(x + 1, y + 1, x + w - 1, y + HEAD_H, HEAD_BG);
+			g.fill(x + 1, y + HEAD_H - 1, x + w - 1, y + HEAD_H, Theme.withAlpha(150));
+			int total = 0;
+			for (String t : TABS) {
+				total += tw(t.toUpperCase(Locale.ROOT)) + 14;
+			}
+			int tx = x + Math.max(4, (w - total) / 2);
+			for (int i = 0; i < TABS.length; i++) {
+				String name = TABS[i].toUpperCase(Locale.ROOT);
+				int cwid = tw(name) + 14;
+				boolean sel = tab == i;
+				boolean hov = in(lastMx, lastMy, tx, y + 1, cwid, HEAD_H - 2);
+				text(g, name, tx + 7, y + 6, sel ? TEXT : (hov ? 0xFFB8B8C2 : DIM));
+				if (sel) {
+					g.fill(tx + 4, y + HEAD_H - 3, tx + cwid - 4, y + HEAD_H - 1, accent);
+				}
+				if (hov && leftClick) {
+					selectTab(i);
+					Sounds.click(true);
+				}
+				tx += cwid;
+			}
+			cx = x + 8;
+			cy = y + HEAD_H + 6;
+			cw = w - 16;
+			ch = h - HEAD_H - 12;
+		}
+
+		boolean searching = !search.trim().isEmpty();
+		wScroll = clamp(wScroll, 0, Math.max(0, wContentH + 4 - ch));
+		boolean hoverContent = in(lastMx, lastMy, cx, cy, cw, ch);
+		g.enableScissor(cx, cy, cx + cw, cy + ch);
+		int startY = cy - (int) wScroll;
+		int endY = startY;
+		if (!searching && tab == 6) {
+			endY = drawThemes(g, cx, startY, Math.min(cw, 240), hoverContent, accent);
+		} else {
+			List<Module> mods;
+			if (searching) {
+				mods = allMatching();
+			} else if (tab == 0) {
+				mods = favModules();
+			} else {
+				mods = new ArrayList<>(ModuleManager.INSTANCE.in(Category.values()[tab - 1]));
+			}
+			if (mods.isEmpty()) {
+				text(g, searching ? "NO MODULES FOUND" : "STAR A MODULE TO ADD IT HERE", cx + 4, startY + 4, DIM);
+				endY = startY + 20;
+			} else if (!spot && cw >= 300) {
+				int colW = (cw - 8) / 2;
+				int[] ys = {startY, startY};
+				for (Module m : mods) {
+					int c = ys[0] <= ys[1] ? 0 : 1;
+					ys[c] = drawModule(g, m, cx + c * (colW + 8), ys[c], colW, hoverContent, accent);
+				}
+				endY = Math.max(ys[0], ys[1]);
+			} else {
+				int yy = startY;
+				for (Module m : mods) {
+					yy = drawModule(g, m, cx, yy, cw, hoverContent, accent);
+				}
+				endY = yy;
+			}
+		}
+		wContentH = endY - startY + 2;
+		g.disableScissor();
+	}
+
 	private void drawPanel(GuiGraphics g, Panel p, int accent) {
-		List<Module> mods = p.category == null ? null : modulesFor(p.category);
+		List<Module> mods = p.favs ? favModules() : (p.category == null ? null : modulesFor(p.category));
 		if (mods != null && mods.isEmpty() && !search.isEmpty()) {
 			p.bodyH = 0;
 			return; // hide panels with no search hits
@@ -486,8 +663,12 @@ public class ClickGuiScreen extends Screen {
 		int y = by + 2 - (int) p.scroll;
 		boolean hoverPanel = top && in(lastMx, lastMy, bx, by, bw, p.bodyH);
 		int startY = y;
-		if (p.category == null) {
+		if (p.category == null && !p.favs) {
 			y = drawThemes(g, bx, y, bw, hoverPanel, accent);
+		} else if (mods.isEmpty()) {
+			text(g, "STAR A MODULE", bx + 8, y + 4, DIM);
+			text(g, "TO ADD IT HERE", bx + 8, y + 15, DIM);
+			y += 32;
 		} else {
 			for (Module m : mods) {
 				y = drawModule(g, m, bx, y, bw, hoverPanel, accent);
@@ -512,10 +693,13 @@ public class ClickGuiScreen extends Screen {
 		}
 		String key = m.getKey() == Module.NO_KEY ? "" : keyName(m.getKey());
 		int keyW = key.isEmpty() ? 0 : tw(key) + 6;
-		label(g, m.name.toUpperCase(Locale.ROOT), x + 7, y + 4, w - 26 - keyW - 7, on ? TEXT : DIM, hover, false);
+		label(g, m.name.toUpperCase(Locale.ROOT), x + 7, y + 4, w - 36 - keyW - 7, on ? TEXT : DIM, hover, false);
 		if (!key.isEmpty()) {
-			text(g, key, x + w - 18 - tw(key), y + 4, DIM);
+			text(g, key, x + w - 28 - tw(key), y + 4, DIM);
 		}
+		boolean fav = Theme.favourites.contains(m.name);
+		boolean onStar = hover && lastMx >= x + w - 28 && lastMx < x + w - 18;
+		star(g, x + w - 26, y + 4, fav ? 0xFFFF4545 : (onStar ? 0xBBB4B4C0 : 0x4D8A8A94));
 		chevron(g, x + w - 12, y + 4, open, on ? accent : DIM);
 
 		if (hover) {
@@ -528,6 +712,11 @@ public class ClickGuiScreen extends Screen {
 			if (leftClick && dragPanel == null) {
 				if (onArrow) {
 					toggleOpen(m, open);
+				} else if (onStar) {
+					if (!Theme.favourites.remove(m.name)) {
+						Theme.favourites.add(m.name);
+					}
+					Sounds.click(Theme.favourites.contains(m.name));
 				} else {
 					m.toggle();
 					Sounds.click(m.isEnabled());
@@ -730,7 +919,48 @@ public class ClickGuiScreen extends Screen {
 
 	// ------------------------------------------------------------------ themes panel
 
+	private static final String[] LAYOUTS = {"Panels", "Tabs", "Spotlight"};
+	private boolean layoutOpen;
+
 	private int drawThemes(GuiGraphics g, int x, int y, int w, boolean hoverPanel, int accent) {
+		// layout dropdown
+		boolean lh = hoverPanel && in(lastMx, lastMy, x, y, w, ROW_H);
+		if (lh) {
+			g.fill(x, y, x + w, y + ROW_H, 0x22FFFFFF);
+			if (leftClick && dragPanel == null) {
+				layoutOpen = !layoutOpen;
+				Sounds.click(true);
+			}
+		}
+		text(g, "LAYOUT", x + 8, y + 4, DIM);
+		String cur = LAYOUTS[Theme.layout].toUpperCase(Locale.ROOT);
+		text(g, cur, x + w - 20 - tw(cur), y + 4, TEXT);
+		chevron(g, x + w - 12, y + 4, layoutOpen, accent);
+		y += ROW_H;
+		if (layoutOpen) {
+			g.fill(x + 3, y, x + w - 3, y + LAYOUTS.length * ROW_H + 4, SUB_BG);
+			y += 2;
+			for (int i = 0; i < LAYOUTS.length; i++) {
+				boolean sel = Theme.layout == i;
+				boolean oh = hoverPanel && in(lastMx, lastMy, x + 3, y, w - 6, ROW_H);
+				if (sel) {
+					g.fill(x + 3, y, x + w - 3, y + ROW_H, Theme.withAlpha(40));
+					g.fill(x + 3, y, x + 5, y + ROW_H, accent);
+				} else if (oh) {
+					g.fill(x + 3, y, x + w - 3, y + ROW_H, 0x22FFFFFF);
+				}
+				text(g, LAYOUTS[i].toUpperCase(Locale.ROOT), x + 12, y + 4, sel ? TEXT : DIM);
+				if (oh && leftClick && dragPanel == null) {
+					Theme.layout = i;
+					layoutOpen = false;
+					wScroll = 0;
+					Sounds.click(true);
+				}
+				y += ROW_H;
+			}
+			y += 2;
+		}
+		y += 4;
 		for (int i = 0; i < Theme.PRESETS.length; i++) {
 			y = themeRow(g, x, y, w, hoverPanel, Theme.PRESETS[i].name().toUpperCase(Locale.ROOT),
 				0xFF000000 | Theme.PRESETS[i].rgb(), Theme.mode == i, i);

@@ -57,6 +57,12 @@ public final class Config {
 		root.addProperty("soundHover", com.personal.client.gui.Theme.soundHover);
 		root.addProperty("soundClick", com.personal.client.gui.Theme.soundClick);
 		root.addProperty("soundNotify", com.personal.client.gui.Theme.soundNotify);
+		root.addProperty("layout", com.personal.client.gui.Theme.layout);
+		JsonArray favs = new JsonArray();
+		for (String f : com.personal.client.gui.Theme.favourites) {
+			favs.add(f);
+		}
+		root.add("favourites", favs);
 		root.addProperty("customName", com.personal.client.module.donut.NameChanger.customName);
 
 		JsonObject mods = new JsonObject();
@@ -123,6 +129,15 @@ public final class Config {
 			}
 			if (root.has("soundClick")) {
 				com.personal.client.gui.Theme.soundClick = root.get("soundClick").getAsBoolean();
+			}
+			if (root.has("layout")) {
+				com.personal.client.gui.Theme.layout = Math.max(0, Math.min(2, root.get("layout").getAsInt()));
+			}
+			if (root.has("favourites")) {
+				com.personal.client.gui.Theme.favourites.clear();
+				for (JsonElement e : root.getAsJsonArray("favourites")) {
+					com.personal.client.gui.Theme.favourites.add(e.getAsString());
+				}
 			}
 			if (root.has("customName")) {
 				com.personal.client.module.donut.NameChanger.customName = root.get("customName").getAsString();

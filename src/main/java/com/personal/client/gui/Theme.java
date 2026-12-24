@@ -21,6 +21,10 @@ public final class Theme {
 	public static int mode = 0;
 	public static int custom = 0xFFB020;
 
+	/** 0 = floating panels, 1 = tabs window, 2 = spotlight. */
+	public static int layout = 0;
+	public static final java.util.Set<String> favourites = new java.util.LinkedHashSet<>();
+
 	public static double volume = 0.8;
 	public static boolean soundOpen = true;
 	public static boolean soundHover = true;
