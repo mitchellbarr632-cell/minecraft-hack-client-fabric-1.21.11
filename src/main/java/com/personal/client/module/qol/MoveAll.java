@@ -3,6 +3,7 @@ package com.personal.client.module.qol;
 import com.personal.client.module.Category;
 import com.personal.client.module.Module;
 import com.personal.client.setting.NumberSetting;
+import com.personal.client.mixin.AbstractContainerScreenAccessor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
@@ -12,12 +13,14 @@ import net.minecraft.world.inventory.HopperMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
 
 /**
+ * Only the kind of item you are hovering over is moved or dropped (hover a diamond, press X: all diamonds move).
  * While a chest, barrel, shulker, hopper or dispenser is open:
  *   X = take everything out into your inventory,   C = put everything in from your inventory,
  *   Z = drop everything in your inventory (also works in the plain inventory screen).
@@ -31,7 +34,7 @@ public class MoveAll extends Module {
 	private boolean dropping;
 
 	public MoveAll() {
-		super("Move All", "In containers: X takes all, C puts all, Z drops your whole inventory.", Category.MISC);
+		super("Move All", "Hover an item: X takes all of that item, C puts all in, Z drops all of it.", Category.MISC);
 	}
 
 	@Override
@@ -62,9 +65,11 @@ public class MoveAll extends Module {
 		if (z && !zWas) {
 			queue.clear();
 			dropping = true;
+			ItemStack target = hoveredStack(screen);
 			for (Slot slot : menu.slots) {
-				// main inventory + hotbar only (not armor or offhand)
-				if (slot.hasItem() && slot.container == mc.player.getInventory() && slot.getContainerSlot() < 36) {
+				// main inventory + hotbar only (not armor or offhand), and only the hovered kind of item
+				if (!target.isEmpty() && slot.hasItem() && ItemStack.isSameItem(slot.getItem(), target)
+					&& slot.container == mc.player.getInventory() && slot.getContainerSlot() < 36) {
 					queue.add(slot.index);
 				}
 			}
@@ -80,9 +85,10 @@ public class MoveAll extends Module {
 			boolean takeOut = x && !xWas;
 			queue.clear();
 			dropping = false;
+			ItemStack target = hoveredStack(screen);
 			for (Slot slot : menu.slots) {
 				boolean inPlayerInv = slot.container == mc.player.getInventory();
-				if (slot.hasItem() && inPlayerInv != takeOut) {
+				if (!target.isEmpty() && slot.hasItem() && ItemStack.isSameItem(slot.getItem(), target) && inPlayerInv != takeOut) {
 					queue.add(slot.index);
 				}
 			}
@@ -90,6 +96,12 @@ public class MoveAll extends Module {
 		xWas = x;
 		cWas = c;
 		runQueue(menu);
+	}
+
+	/** The item under the mouse, or an empty stack when the mouse is not over an item. */
+	private static ItemStack hoveredStack(AbstractContainerScreen<?> screen) {
+		Slot hovered = ((AbstractContainerScreenAccessor) screen).personalclient$getHoveredSlot();
+		return hovered != null && hovered.hasItem() ? hovered.getItem().copy() : ItemStack.EMPTY;
 	}
 
 	private void runQueue(AbstractContainerMenu menu) {

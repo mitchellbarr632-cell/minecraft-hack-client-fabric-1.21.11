@@ -68,6 +68,7 @@ public class ClickGuiScreen extends Screen {
 	private static final List<Panel> PANELS = new ArrayList<>();
 	private static final Set<Module> EXPANDED = new HashSet<>();
 	private static int laidOutWidth = -1;
+	private static int laidOutPw = -1;
 
 	private int pw = 108;
 	private int lastMx;
@@ -374,10 +375,11 @@ public class ClickGuiScreen extends Screen {
 		tooltip = null;
 
 		int n = PANELS.size();
-		pw = (int) clamp((this.width - 16 - GAP * (n - 1)) / (double) n, 90, 108);
-		if (laidOutWidth != this.width) {
+		pw = (int) clamp((this.width - 16 - GAP * (n - 1)) / (double) n, 60, 108);
+		if (laidOutWidth != this.width || laidOutPw != pw) {
 			layoutPanels();
 			laidOutWidth = this.width;
+			laidOutPw = pw;
 		}
 
 		pollKeyboard();
@@ -427,7 +429,7 @@ public class ClickGuiScreen extends Screen {
 	private void layoutPanels() {
 		int n = PANELS.size();
 		int total = pw * n + GAP * (n - 1);
-		int x = Math.max(4, (this.width - total) / 2);
+		int x = Math.max(2, (this.width - total) / 2);
 		for (Panel p : PANELS) {
 			p.x = x;
 			p.y = 34;
